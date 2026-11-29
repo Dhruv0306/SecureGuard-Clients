@@ -12,7 +12,6 @@ import vm from "node:vm";
 const text = rel => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const plain = value => JSON.parse(JSON.stringify(value));
-
 // The commands the app registers (main.rs) and the ones the page calls (main.js).
 const registered = [...text("../src-tauri/src/main.rs").matchAll(/commands::([a-z_]+_cmd)/g)].map(m => m[1]);
 const called = [...new Set([...text("../src/main.js").matchAll(/invoke\("([a-z_]+_cmd)"/g)].map(m => m[1]))];
@@ -37,6 +36,62 @@ test("the stand-in answers every command the app registers and every command the
     for (const name of have) {
         assert.ok(registered.includes(name), `${name} is in the stand-in but not registered in main.rs`);
     }
+});
+
+test("every command can be called once and answers with data of the right kind", async () => {
+    const { __TAURI__ } = load();
+    const { invoke } = __TAURI__.core;
+    const args = {
+        scan_file_cmd: { path: "/x/a.exe" }, scan_folder_cmd: { path: "/x", recursive: true },
+        scan_selected_cmd: { paths: ["/x"], preset: "custom", recursive: true },
+        save_auth_key_cmd: { key: "k" }, block_domain_cmd: { domain: "a.example" }, unblock_domain_cmd: { domain: "a.example" },
+    };
+    for (const name of __TAURI__.core.commands) {
+        if (name === "exit_app_cmd") continue;
+        await invoke(name, args[name] || {});
+    }
+    const report = plain(await invoke("scan_quick_cmd"));
+    assert.ok(Array.isArray(report.findings) && typeof report.scanned === "number");
+    assert.ok(Array.isArray(plain(await invoke("recent_scans_cmd", { limit: 5 }))));
+    const places = plain(await invoke("scan_places_cmd"));
+    assert.ok(Array.isArray(places.quick) && Array.isArray(places.full));
+    const status = plain(await invoke("signature_status_cmd"));
+    assert.ok("total" in status && "last_checked_at" in status);
+});
+
+test("the state flags in the address pick what the commands return", async () => {
+    const quick = async search => plain(await load(search).__TAURI__.core.invoke("scan_quick_cmd"));
+    assert.ok((await quick("?state=results")).findings.length > 0);
+    assert.equal((await quick("?state=clean")).findings.length, 0);
+    assert.equal((await quick("?state=stopped")).stop_reason, "cancelled");
+    const helper = async search => plain(await load(search).__TAURI__.core.invoke("helper_status_cmd"));
+    assert.equal((await helper("?state=blocking-on")).running, true);
+    assert.equal((await helper("?state=blocking-unsupported")).supported, false);
+    assert.equal((await helper("")).running, false);
+});
+
+test("blocking and unblocking a domain changes the list the stand-in returns", async () => {
+    const { invoke } = load().__TAURI__.core;
+    const before = plain(await invoke("list_blocked_domains_cmd")).length;
+    await invoke("block_domain_cmd", { domain: "new.example" });
+    assert.equal(plain(await invoke("list_blocked_domains_cmd")).length, before + 1);
+    await invoke("unblock_domain_cmd", { domain: "new.example" });
+    assert.equal(plain(await invoke("list_blocked_domains_cmd")).length, before);
+});
+
+test("a scan in the scanning state reports progress and ends only when it is cancelled", async () => {
+    const { __TAURI__ } = load("?state=scanning");
+    const seen = [];
+    await __TAURI__.event.listen("scan-progress", event => seen.push(event.payload));
+    let finished = false;
+    const scan = __TAURI__.core.invoke("scan_quick_cmd").then(report => { finished = true; return report; });
+    await new Promise(resolve => setTimeout(resolve, 20));
+    assert.equal(finished, false, "the scan ended by itself");
+    assert.ok(seen.length > 0 && typeof seen[0].scanned === "number");
+    await __TAURI__.core.invoke("cancel_scan_cmd");
+    const ended = await Promise.race([scan, new Promise(resolve => setTimeout(() => resolve("still running"), 200))]);
+    assert.notEqual(ended, "still running", "cancelling did not end the scan");
+    assert.equal(plain(ended).stop_reason, "cancelled");
 });
 
 // --- the sample data on its own ---
@@ -93,6 +148,8 @@ test("the helper, key and sync samples change with their flags", () => {
     assert.equal(F.signatureStatus(new Set(["first-run"])).last_checked_at, null);
 });
 
-test("the sample data contains no em dash or en dash", () => {
-    assert.ok(!/[\u2013\u2014]/.test(text("../preview/fixtures.js")));
+test("the harness files contain no em dash or en dash", () => {
+    for (const file of ["fixtures.js", "stub.js"]) {
+        assert.ok(!/[\u2013\u2014]/.test(text(`../preview/${file}`)), `${file} contains a dash`);
+    }
 });
