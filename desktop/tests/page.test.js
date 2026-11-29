@@ -81,3 +81,23 @@ test("the scripts load in the order they depend on each other, and main.js start
     assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
 });
+
+// The text of the <section data-view="name"> element, with its nested sections.
+function viewBlock(name) {
+    const start = page.indexOf(`<section data-view="${name}">`);
+    assert.ok(start !== -1, `no ${name} view`);
+    let depth = 0;
+    for (const m of page.slice(start).matchAll(/<section\b|<\/section>/g)) {
+        depth += m[0] === "</section>" ? -1 : 1;
+        if (depth === 0) return page.slice(start, start + m.index + m[0].length);
+    }
+    throw new Error(`the ${name} view is not closed`);
+}
+
+test("the Signatures view holds the sync button, its status and the key controls", () => {
+    const ids = idsIn(viewBlock("signatures"));
+    for (const id of ["sync-btn", "sync-status", "key-section", "key-input", "key-save-btn", "key-remove-btn", "key-status"]) {
+        assert.ok(ids.includes(id), `#${id} is not in the Signatures view`);
+    }
+    assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
+});
