@@ -126,3 +126,8 @@ test("the page links tokens.css then shell.css, and the old stylesheet is gone",
     assert.deepEqual(sheets, ["tokens.css", "shell.css"]);
     assert.ok(!fs.existsSync(new URL("../src/style.css", import.meta.url)), "style.css is still there");
 });
+
+test("no escape sequence is written out as text in the page, and the checking text ends in an ellipsis", () => {
+    assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
+    assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
+});
