@@ -34,3 +34,24 @@ test("scan-view.js is loaded before main.js, which reads window.ScanView", () =>
     assert.ok(scripts.includes("scan-view.js") && scripts.includes("main.js"));
     assert.ok(scripts.indexOf("scan-view.js") < scripts.indexOf("main.js"));
 });
+
+test("shell.css uses only colours defined in tokens.css and has no colour of its own", () => {
+    const shell = read("shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const tokens = read("tokens.css");
+    const defined = new Set([...tokens.matchAll(/--([a-z-]+)\s*:/g)].map(m => m[1]));
+    const used = [...shell.matchAll(/var\(--([a-z-]+)/g)].map(m => m[1]);
+    assert.ok(used.length > 20, "shell.css uses few tokens");
+    for (const name of new Set(used)) {
+        assert.ok(defined.has(name), `--${name} is not defined in tokens.css`);
+    }
+    assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(shell), "shell.css has a hex colour");
+    assert.ok(!/\b(?:rgb|hsl|oklch)a?\(/.test(shell), "shell.css has a colour function");
+});
+
+test("shell.css sets no font size in pixels", () => {
+    const shell = read("shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const fontSizes = [...shell.matchAll(/font(?:-size)?\s*:[^;]*;/g)].map(m => m[0]);
+    for (const decl of fontSizes) {
+        assert.ok(!/\d\s*px/.test(decl), `pixel font size: ${decl}`);
+    }
+});

@@ -1,0 +1,57 @@
+/* The page shell: a toolbar, a sidebar with the four views, and the view.
+   Colours come only from tokens.css. Text sizes are in rem so they follow the
+   person's text-size setting; the 14 px base is 0.875rem. */
+
+html, body { height: 100%; }
+body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 0.875rem/1.4 "Hanken Grotesk", system-ui, "Segoe UI", sans-serif;
+}
+[hidden], .hidden { display: none !important; }
+
+.toolbar { flex: none; display: flex; align-items: center; height: 3.875rem; padding: 0 1.25rem; border-bottom: 1px solid var(--line); }
+.brand { display: flex; align-items: center; gap: 0.5rem; font-weight: 700; font-size: 1rem; }
+.brand svg { color: var(--accent); }
+
+.shell { flex: 1; min-height: 0; display: grid; grid-template-columns: 14.75rem 1fr; }
+.sidebar { display: flex; flex-direction: column; padding: 1.1rem 0.85rem; background: var(--side); border-right: 1px solid var(--line); }
+.nav { margin-top: auto; padding-top: 0.6rem; border-top: 1px solid var(--line); }
+.nav a { display: flex; align-items: center; gap: 0.65rem; height: 2.25rem; padding: 0 0.5rem; border-radius: 0.45rem; color: var(--muted); font-weight: 500; text-decoration: none; }
+.nav a[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 600; }
+.views { min-width: 0; overflow: auto; padding: 1.6rem 2rem 2rem; }
+
+h1 { margin: 0 0 0.4rem; font-size: 1.5625rem; line-height: 1.2; font-weight: 700; }
+h2 { margin: 1.6rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
+h3 { margin: 1rem 0 0.4rem; font-size: 0.875rem; font-weight: 700; }
+.hint, #progress-dir, #picked-file, #domain-status, .finding-path, .finding-reasons { color: var(--muted); font-size: 0.8125rem; }
+
+button { height: 2.375rem; padding: 0 1.1rem; border: 1.5px solid var(--accent); border-radius: 0.55rem; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
+button:disabled { opacity: 0.5; cursor: default; }
+.cancel-btn, .unblock-btn { background: transparent; color: var(--accent); }
+.unblock-btn { height: auto; padding: 0; border: 0; font-weight: 600; }
+input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
+.checkbox { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
+details > summary { cursor: pointer; font-weight: 600; }
+
+.scan-controls, .domain-input-row, .helper-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
+.domain-input-row input { flex: 1; min-width: 12rem; max-width: 30rem; }
+
+#scan-progress { margin: 1rem 0; }
+#scan-banner { margin: 0.8rem 0; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--sus-bg); }
+#scan-banner.banner-error { background: var(--bad-bg); }
+#scan-summary { margin: 0.8rem 0; font-weight: 600; }
+
+.finding-list, #history-list, #blocked-domains-list { margin: 0; padding: 0; list-style: none; }
+.finding-row, .history-item, .domain-item { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+.finding-head { display: flex; align-items: baseline; gap: 0.75rem; }
+.finding-score { margin-left: auto; font-size: 1rem; font-weight: 700; }
+.domain-item { display: flex; align-items: center; justify-content: space-between; }
+#verdict-panel { margin-top: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.verdict-badge { font-weight: 700; }
+.verdict-clean { color: var(--ok); }
+.verdict-suspicious { color: var(--sus); }
+.verdict-malicious, .verdict-error { color: var(--bad); }
