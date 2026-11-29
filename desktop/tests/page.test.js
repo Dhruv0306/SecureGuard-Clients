@@ -84,7 +84,7 @@ test("the scripts load in the order they depend on each other, and main.js start
 
 // The text of the <section data-view="name"> element, with its nested sections.
 function viewBlock(name) {
-    const start = page.indexOf(`<section data-view="${name}">`);
+    const start = page.indexOf(`<section data-view="${name}"`);
     assert.ok(start !== -1, `no ${name} view`);
     let depth = 0;
     for (const m of page.slice(start).matchAll(/<section\b|<\/section>/g)) {
@@ -100,4 +100,23 @@ test("the Signatures view holds the sync button, its status and the key controls
         assert.ok(ids.includes(id), `#${id} is not in the Signatures view`);
     }
     assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
+});
+
+test("the History view holds the recent scans list", () => {
+    assert.ok(idsIn(viewBlock("history")).includes("history-list"));
+    assert.match(viewBlock("history"), /<h1>Recent scans<\/h1>/);
+});
+
+test("the Site blocking view holds the helper status, the domain form and the blocked list", () => {
+    const ids = idsIn(viewBlock("blocking"));
+    for (const id of ["helper-status", "enable-helper-btn", "domain-input", "block-domain-btn", "domain-status", "blocked-domains-list"]) {
+        assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
+    }
+    assert.match(viewBlock("blocking"), /<h1>Blocked domains<\/h1>/);
+});
+
+test("every view the sidebar links to exists in the page", () => {
+    for (const { nav } of navLinks()) {
+        assert.ok(page.includes(`<section data-view="${nav}"`), `no ${nav} view`);
+    }
 });
