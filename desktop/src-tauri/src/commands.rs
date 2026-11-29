@@ -22,7 +22,7 @@ use crate::scan_control::ScanControl;
 use secureguard_core::yara_scan::RuleSet;
 use secureguard_core::DEFAULT_RULES;
 use crate::settings::{ self, KeySource };
-use serde::Serialize;
+use serde::{ Deserialize, Serialize };
 use std::path::{ Path, PathBuf };
 use std::sync::atomic::AtomicBool;
 use std::sync::{ Arc, Mutex };
@@ -200,10 +200,140 @@ pub fn do_scan_full(
     )
 }
 
+/// What a chosen set of folders is scanned as. The preset only picks the scan
+/// options; the folders come from the caller. A full scan has its own command.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum ScanPreset {
+    /// The Quick options, whichever of the Quick places the person left checked.
+    Quick,
+    /// Folders the person chose, with their own choice of subfolders.
+    Custom,
+}
+
+/// Scans the folders the person chose, as one run. Every path must be an
+/// existing folder, or nothing is scanned. The same folder under two names is
+/// scanned once (the scan resolves each root). `recursive` applies to Custom
+/// only: Quick always looks in subfolders, as the Quick scan does.
+pub fn do_scan_selected(
+    state: &AppState,
+    paths: Vec<String>,
+    preset: ScanPreset,
+    recursive: bool,
+    on_progress: &mut dyn FnMut(&Progress)
+) -> Result<ScanReport, String> {
+    let roots: Vec<PathBuf> = paths.iter().map(PathBuf::from).collect();
+    if let Some(bad) = roots.iter().position(|root| !root.is_dir()) {
+        return Err(format!("Not a folder: {}", paths[bad]));
+    }
+    let opts = match preset {
+        ScanPreset::Quick => ScanOptions::quick(),
+        ScanPreset::Custom => ScanOptions::directory(recursive),
+    };
+    do_scan_listed(state, roots, opts, "Choose at least one folder to scan.", on_progress)
+}
+
+/// One folder a scan covers, as the Scan screen lists it. `path` is in the
+/// spelling the scanner reports, so a finding can be matched to its place by
+/// path; `label` is the short name shown to the person.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ScanPlace {
+    pub path: String,
+    pub label: String,
+}
+
+/// The places a Quick scan checks and the places a Full scan checks.
+#[derive(Debug, Serialize)]
+pub struct ScanPlaces {
+    pub quick: Vec<ScanPlace>,
+    pub full: Vec<ScanPlace>,
+}
+
+/// Lower case on Windows, forward slashes, no trailing slash: enough to compare
+/// two spellings of one folder that the scanner has already resolved.
+fn normalized(path: &Path) -> String {
+    let text = path.to_string_lossy().replace('\\', "/");
+    let text = text.trim_end_matches('/');
+    if cfg!(windows) { text.to_lowercase() } else { text.to_string() }
+}
+
+fn is_under(path: &Path, folder: &Path) -> bool {
+    let (path, folder) = (normalized(path), normalized(folder));
+    path == folder || path.starts_with(&format!("{folder}/"))
+}
+
+/// The short name for a place: "Temp files" for the temp folder, "Startup" (or
+/// "Startup (all users)" under the shared program data folder) for a startup
+/// folder, the drive for a drive root, otherwise the folder's own name.
+fn place_label(path: &Path, temp_dir: &Path, shared_data: Option<&Path>) -> String {
+    if normalized(path) == normalized(temp_dir) {
+        return "Temp files".to_string();
+    }
+    let text = path.to_string_lossy();
+    let trimmed = text.trim_end_matches(['\\', '/']);
+    if trimmed.is_empty() {
+        return "/".to_string();
+    }
+    let name = trimmed.rsplit(['\\', '/']).next().unwrap_or(trimmed);
+    if ["startup", "autostart", "launchagents"].contains(&name.to_lowercase().as_str()) {
+        return match shared_data {
+            Some(shared) if is_under(path, shared) => "Startup (all users)".to_string(),
+            _ => "Startup".to_string(),
+        };
+    }
+    name.to_string()
+}
+
+/// Each root in the scanner's own spelling, once, with its label.
+fn places_from(roots: &[PathBuf], temp_dir: &Path, shared_data: Option<&Path>) -> Vec<ScanPlace> {
+    dir_scan
+        ::resolve_unique_roots(roots)
+        .into_iter()
+        .map(|root| ScanPlace {
+            label: place_label(&root, temp_dir, shared_data),
+            path: root.to_string_lossy().into_owned(),
+        })
+        .collect()
+}
+
+pub fn do_scan_places() -> ScanPlaces {
+    let temp = dir_scan
+        ::resolve_unique_roots(&[std::env::temp_dir()])
+        .pop()
+        .unwrap_or_else(std::env::temp_dir);
+    let shared = if cfg!(windows) { std::env::var_os("PROGRAMDATA").map(PathBuf::from) } else { None };
+    ScanPlaces {
+        quick: places_from(&dir_scan::quick_scan_roots(), &temp, shared.as_deref()),
+        full: places_from(&dir_scan::full_scan_roots(), &temp, shared.as_deref()),
+    }
+}
+
 /// True while a scan is running: the window must not just close, because the
 /// scan and its results would be lost without the user agreeing to that.
 pub fn close_is_blocked(state: &AppState) -> bool {
     state.scan.is_running()
+}
+
+/// What the Scan screen's idle line needs to know about the signatures.
+#[derive(Debug, PartialEq, Eq, Serialize)]
+pub struct SignatureStatus {
+    /// How many signatures are stored.
+    pub total: u64,
+    /// When the default feed was last asked, in seconds since 1970, or `None`
+    /// if it never was. It is the time of the attempt, which is stored before
+    /// the fetch, so it can be earlier than the last sync that worked.
+    pub last_checked_at: Option<i64>,
+}
+
+pub fn do_signature_status(state: &AppState) -> Result<SignatureStatus, String> {
+    let conn = state.conn.lock().map_err(|_| "database lock poisoned".to_string())?;
+    let total = signature_sync
+        ::total_signatures(&conn)
+        .map_err(|e| format!("failed to count signatures: {e}"))?;
+    let last_checked_at = storage
+        ::last_feed_attempt(&conn, signature_sync::FEED_MALWAREBAZAAR)
+        .map_err(|e| format!("failed to read the last sync time: {e}"))?;
+    Ok(SignatureStatus { total: total as u64, last_checked_at })
 }
 
 pub fn do_recent_scans(state: &AppState, limit: i64) -> Result<Vec<ScanResult>, String> {
@@ -355,6 +485,12 @@ async fn run_blocking<T, F>(app: AppHandle, label: &'static str, work: F) -> Res
         .map_err(|e| format!("{label} task failed: {e}"))?
 }
 
+/// How many signatures are stored and when they were last checked.
+#[tauri::command]
+pub async fn signature_status_cmd(app: AppHandle) -> Result<SignatureStatus, String> {
+    run_blocking(app, "signature status", do_signature_status).await
+}
+
 #[tauri::command]
 pub async fn scan_file_cmd(app: AppHandle, path: String) -> Result<ScanResult, String> {
     run_blocking(app, "scan", move |state| do_scan(state, &path)).await
@@ -385,6 +521,20 @@ pub async fn scan_folder_cmd(
     }).await
 }
 
+/// A scan of the folders the person chose: some of the Quick places, or their
+/// own folders. Progress goes to the window as for the other scans.
+#[tauri::command]
+pub async fn scan_selected_cmd(
+    app: AppHandle,
+    paths: Vec<String>,
+    preset: ScanPreset,
+    recursive: bool
+) -> Result<ScanReport, String> {
+    run_scan(app, "selected scan", move |state, on_progress| {
+        do_scan_selected(state, paths, preset, recursive, on_progress)
+    }).await
+}
+
 #[tauri::command]
 pub async fn scan_quick_cmd(app: AppHandle) -> Result<ScanReport, String> {
     run_scan(app, "quick scan", do_scan_quick).await
@@ -393,6 +543,12 @@ pub async fn scan_quick_cmd(app: AppHandle) -> Result<ScanReport, String> {
 #[tauri::command]
 pub async fn scan_full_cmd(app: AppHandle) -> Result<ScanReport, String> {
     run_scan(app, "full scan", do_scan_full).await
+}
+
+/// The folders Quick and Full scans cover, for the Scan screen's list.
+#[tauri::command]
+pub async fn scan_places_cmd(app: AppHandle) -> Result<ScanPlaces, String> {
+    run_blocking(app, "scan places", |_state| Ok(do_scan_places())).await
 }
 
 /// Asks the running scan to stop. True if a scan was running. Only an atomic
@@ -1095,5 +1251,258 @@ mod tests {
         let error = do_sync_env(&state, None, 10_000).unwrap_err();
 
         assert!(error.contains("settings.json"), "{error}");
+    }
+
+    // --- scan places ---
+
+    #[test]
+    fn a_place_is_labelled_by_its_folder_name() {
+        let temp = Path::new("/var/tmp");
+        assert_eq!(place_label(Path::new("/home/meera/Downloads"), temp, None), "Downloads");
+        assert_eq!(place_label(Path::new("/home/meera/Documents/"), temp, None), "Documents");
+        assert_eq!(place_label(Path::new(r"C:\Users\Meera\Desktop"), temp, None), "Desktop");
+    }
+
+    #[test]
+    fn the_temp_folder_is_called_temp_files_whatever_its_name() {
+        let temp = Path::new("/var/scratch");
+        assert_eq!(place_label(Path::new("/var/scratch"), temp, None), "Temp files");
+        assert_eq!(place_label(Path::new("/var/scratch/"), temp, None), "Temp files");
+        // Another folder that happens to be called Temp is not the temp folder.
+        assert_eq!(place_label(Path::new("/home/meera/AppData/Temp"), temp, None), "Temp");
+    }
+
+    #[test]
+    fn a_drive_root_is_labelled_by_the_drive() {
+        let temp = Path::new("/var/tmp");
+        assert_eq!(place_label(Path::new(r"C:\"), temp, None), "C:");
+        assert_eq!(place_label(Path::new("D:/"), temp, None), "D:");
+        assert_eq!(place_label(Path::new("/"), temp, None), "/");
+    }
+
+    #[test]
+    fn startup_folders_are_told_apart_by_where_they_live() {
+        let temp = Path::new("/var/tmp");
+        let shared = Path::new(r"C:\ProgramData");
+        let own = Path::new(r"C:\Users\Meera\AppData\Roaming\Microsoft\Windows\Start Menu\Programs\Startup");
+        let all = Path::new(r"C:\ProgramData\Microsoft\Windows\Start Menu\Programs\StartUp");
+        assert_eq!(place_label(own, temp, Some(shared)), "Startup");
+        assert_eq!(place_label(all, temp, Some(shared)), "Startup (all users)");
+        assert_eq!(place_label(all, temp, None), "Startup", "no shared folder known, so no second name");
+        let lookalike = Path::new(r"C:\ProgramDataOld\Microsoft\Windows\Start Menu\Programs\Startup");
+        assert_eq!(place_label(lookalike, temp, Some(shared)), "Startup", "only a folder starting with the same letters");
+        assert_eq!(place_label(Path::new("/home/meera/.config/autostart"), temp, None), "Startup");
+        assert_eq!(place_label(Path::new("/home/meera/Library/LaunchAgents"), temp, None), "Startup");
+    }
+
+    #[test]
+    fn a_folder_given_under_two_spellings_is_one_place() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("Downloads");
+        let b = dir.path().join("Documents");
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+
+        let places = places_from(&[a.clone(), a.join("."), b.clone()], Path::new("/nowhere"), None);
+
+        let labels: Vec<&str> = places.iter().map(|p| p.label.as_str()).collect();
+        assert_eq!(labels, ["Downloads", "Documents"]);
+        assert_eq!(places[0].path, dir_scan::resolve_unique_roots(&[a])[0].to_string_lossy());
+    }
+
+    #[test]
+    fn the_temp_folder_and_a_shared_startup_folder_get_their_names_in_the_list() {
+        let dir = tempfile::tempdir().unwrap();
+        let scratch = dir.path().join("scratch");
+        let shared = dir.path().join("shared");
+        let startup = shared.join("Startup");
+        std::fs::create_dir_all(&scratch).unwrap();
+        std::fs::create_dir_all(&startup).unwrap();
+        let temp = dir_scan::resolve_unique_roots(&[scratch.clone()]).remove(0);
+        let shared_resolved = dir_scan::resolve_unique_roots(&[shared]).remove(0);
+
+        let places = places_from(&[scratch, startup], &temp, Some(&shared_resolved));
+
+        let labels: Vec<&str> = places.iter().map(|p| p.label.as_str()).collect();
+        assert_eq!(labels, ["Temp files", "Startup (all users)"]);
+    }
+
+    #[test]
+    fn the_places_on_this_machine_have_no_repeats_and_full_includes_quick() {
+        let places = do_scan_places();
+        for list in [&places.quick, &places.full] {
+            let mut paths: Vec<&String> = list.iter().map(|p| &p.path).collect();
+            paths.sort();
+            paths.dedup();
+            assert_eq!(paths.len(), list.len(), "a folder is listed twice");
+        }
+        for place in &places.quick {
+            assert!(places.full.contains(place), "{} is in Quick but not in Full", place.path);
+        }
+    }
+
+    #[test]
+    fn a_place_is_sent_to_the_page_with_path_and_label() {
+        let place = ScanPlace { path: "/home/meera/Downloads".into(), label: "Downloads".into() };
+        assert_eq!(
+            serde_json::to_value(&place).unwrap(),
+            serde_json::json!({ "path": "/home/meera/Downloads", "label": "Downloads" })
+        );
+        let both = ScanPlaces { quick: vec![place.clone()], full: vec![] };
+        let value = serde_json::to_value(&both).unwrap();
+        assert!(value["quick"].is_array() && value["full"].is_array());
+    }
+
+    // --- scan of chosen folders ---
+
+    fn two_folders_with_a_bad_file(dir: &tempfile::TempDir) -> (PathBuf, PathBuf) {
+        let first = folder_with_one_bad_and_one_clean_file(dir);
+        let second = dir.path().join("other");
+        std::fs::create_dir_all(&second).unwrap();
+        std::fs::write(second.join("c.txt"), b"fine too").unwrap();
+        (first, second)
+    }
+
+    fn strings(paths: &[&Path]) -> Vec<String> {
+        paths.iter().map(|p| p.to_string_lossy().into_owned()).collect()
+    }
+
+    #[test]
+    fn chosen_folders_are_scanned_as_one_run_and_the_findings_recorded() {
+        let (state, dir) = test_state();
+        let (first, second) = two_folders_with_a_bad_file(&dir);
+
+        let report = do_scan_selected(
+            &state, strings(&[&first, &second]), ScanPreset::Custom, true, &mut |_| {}
+        ).unwrap();
+
+        assert_eq!(report.scanned, 3, "two files in the first folder, one in the second");
+        assert_eq!(report.malicious, 1);
+        assert!(!state.scan.is_running());
+        assert_eq!(do_recent_scans(&state, 10).unwrap().len(), 1);
+    }
+
+    #[test]
+    fn nothing_chosen_is_an_error_and_starts_no_scan() {
+        let (state, _dir) = test_state();
+        let error = do_scan_selected(&state, Vec::new(), ScanPreset::Quick, true, &mut |_| {}).unwrap_err();
+        assert_eq!(error, "Choose at least one folder to scan.");
+        assert!(!state.scan.is_running());
+    }
+
+    #[test]
+    fn one_path_that_is_not_a_folder_stops_the_whole_scan() {
+        let (state, dir) = test_state();
+        let (first, _second) = two_folders_with_a_bad_file(&dir);
+        let missing = dir.path().join("nope");
+        let file = first.join("ok.txt");
+
+        for bad in [&missing, &file] {
+            let error = do_scan_selected(
+                &state, strings(&[&first, bad]), ScanPreset::Custom, true, &mut |_| {}
+            ).unwrap_err();
+            assert_eq!(error, format!("Not a folder: {}", bad.to_string_lossy()));
+        }
+        assert!(!state.scan.is_running());
+        assert!(do_recent_scans(&state, 10).unwrap().is_empty(), "no folder was scanned");
+    }
+
+    #[test]
+    fn custom_follows_the_subfolder_choice_and_quick_always_looks_inside() {
+        let (state, dir) = test_state();
+        let top = dir.path().join("top");
+        std::fs::create_dir_all(top.join("inner")).unwrap();
+        std::fs::write(top.join("a.txt"), b"a").unwrap();
+        std::fs::write(top.join("inner").join("b.txt"), b"b").unwrap();
+        let paths = strings(&[&top]);
+
+        let scanned = |preset, recursive| {
+            do_scan_selected(&state, paths.clone(), preset, recursive, &mut |_| {}).unwrap().scanned
+        };
+        assert_eq!(scanned(ScanPreset::Custom, false), 1);
+        assert_eq!(scanned(ScanPreset::Custom, true), 2);
+        assert_eq!(scanned(ScanPreset::Quick, false), 2);
+    }
+
+    #[test]
+    fn a_folder_given_twice_is_scanned_once() {
+        let (state, dir) = test_state();
+        let target = folder_with_one_bad_and_one_clean_file(&dir);
+
+        let report = do_scan_selected(
+            &state, strings(&[&target, &target.join(".")]), ScanPreset::Custom, true, &mut |_| {}
+        ).unwrap();
+
+        assert_eq!(report.scanned, 2);
+    }
+
+    #[test]
+    fn a_selected_scan_is_refused_while_one_is_running() {
+        let (state, dir) = test_state();
+        let target = folder_with_one_bad_and_one_clean_file(&dir);
+        let _running = state.scan.start().unwrap();
+
+        let error = do_scan_selected(
+            &state, strings(&[&target]), ScanPreset::Custom, true, &mut |_| {}
+        ).unwrap_err();
+        assert!(error.contains("already running"), "{error}");
+    }
+
+    #[test]
+    fn the_page_names_the_preset_in_lower_case_and_full_is_not_one() {
+        assert_eq!(serde_json::from_str::<ScanPreset>("\"quick\"").unwrap(), ScanPreset::Quick);
+        assert_eq!(serde_json::from_str::<ScanPreset>("\"custom\"").unwrap(), ScanPreset::Custom);
+        assert!(serde_json::from_str::<ScanPreset>("\"full\"").is_err());
+        assert!(serde_json::from_str::<ScanPreset>("\"Quick\"").is_err());
+    }
+
+    // --- signature status ---
+
+    fn add_signatures(state: &AppState, how_many: usize) {
+        let conn = state.conn.lock().unwrap();
+        for n in 0..how_many {
+            let hash = format!("{n:0>64}");
+            conn.execute(
+                "INSERT INTO signature_cache (sha256, source, added_at) VALUES (?1, 'seed', 0)",
+                [&hash]
+            ).unwrap();
+        }
+    }
+
+    #[test]
+    fn a_new_database_has_no_signatures_and_was_never_checked() {
+        let (state, _dir) = test_state();
+        assert_eq!(
+            do_signature_status(&state).unwrap(),
+            SignatureStatus { total: 0, last_checked_at: None }
+        );
+    }
+
+    #[test]
+    fn the_status_counts_the_signatures_and_gives_the_last_attempt_of_the_default_feed() {
+        let (state, _dir) = test_state();
+        add_signatures(&state, 3);
+        {
+            let conn = state.conn.lock().unwrap();
+            storage::record_feed_attempt(&conn, signature_sync::FEED_MALWAREBAZAAR, 1_700_000_000).unwrap();
+            storage::record_feed_attempt(&conn, "some-other-feed", 1_800_000_000).unwrap();
+        }
+        assert_eq!(
+            do_signature_status(&state).unwrap(),
+            SignatureStatus { total: 3, last_checked_at: Some(1_700_000_000) }
+        );
+    }
+
+    #[test]
+    fn the_status_is_sent_to_the_page_with_total_and_last_checked_at() {
+        let sent = |status: SignatureStatus| serde_json::to_value(&status).unwrap();
+        assert_eq!(
+            sent(SignatureStatus { total: 48731, last_checked_at: Some(1_700_000_000) }),
+            serde_json::json!({ "total": 48731, "last_checked_at": 1_700_000_000 })
+        );
+        assert_eq!(
+            sent(SignatureStatus { total: 0, last_checked_at: None }),
+            serde_json::json!({ "total": 0, "last_checked_at": null })
+        );
     }
 }
