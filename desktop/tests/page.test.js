@@ -55,3 +55,29 @@ test("shell.css sets no font size in pixels", () => {
         assert.ok(!/\d\s*px/.test(decl), `pixel font size: ${decl}`);
     }
 });
+
+const VIEWS = ["scan", "history", "blocking", "signatures"];
+const navLinks = () => [...page.matchAll(/<a\s+href="#([a-z]+)"\s+data-nav="([a-z]+)"/g)].map(m => ({ href: m[1], nav: m[2] }));
+
+test("the sidebar has one link for each of the four views, each pointing at its own hash", () => {
+    const links = navLinks();
+    assert.deepEqual(links.map(l => l.nav), VIEWS);
+    for (const l of links) {
+        assert.equal(l.href, l.nav, `link ${l.nav} points at #${l.href}`);
+    }
+});
+
+test("every view in the page has a link, and the Scan view is there once", () => {
+    const views = [...page.matchAll(/<section\s+data-view="([a-z]+)"/g)].map(m => m[1]);
+    assert.equal(views.filter(v => v === "scan").length, 1);
+    for (const v of views) {
+        assert.ok(VIEWS.includes(v), `unknown view ${v}`);
+    }
+    assert.equal(new Set(views).size, views.length, "a view appears twice");
+});
+
+test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
+    const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "main.js"]);
+    assert.match(main, /Nav\.start\(window\)/);
+});

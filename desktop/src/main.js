@@ -10,6 +10,9 @@ const { listen } = window.__TAURI__.event;
 const { open, confirm } = window.__TAURI__.dialog;
 const V = window.ScanView;
 
+// Shows the view named in the URL hash and follows it (nav.js).
+window.Nav.start(window);
+
 const pickFileBtn = document.getElementById("pick-file-btn");
 const pickedFileLabel = document.getElementById("picked-file");
 const verdictPanel = document.getElementById("verdict-panel");
