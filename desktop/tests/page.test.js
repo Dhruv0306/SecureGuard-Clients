@@ -120,3 +120,9 @@ test("every view the sidebar links to exists in the page", () => {
         assert.ok(page.includes(`<section data-view="${nav}"`), `no ${nav} view`);
     }
 });
+
+test("the page links tokens.css then shell.css, and the old stylesheet is gone", () => {
+    const sheets = [...page.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(sheets, ["tokens.css", "shell.css"]);
+    assert.ok(!fs.existsSync(new URL("../src/style.css", import.meta.url)), "style.css is still there");
+});

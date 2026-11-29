@@ -34,6 +34,7 @@ button:disabled { opacity: 0.5; cursor: default; }
 .cancel-btn, .unblock-btn { background: transparent; color: var(--accent); }
 .unblock-btn { height: auto; padding: 0; border: 0; font-weight: 600; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
+input[type="checkbox"] { accent-color: var(--accent); }
 .checkbox { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
 details > summary { cursor: pointer; font-weight: 600; }
 
