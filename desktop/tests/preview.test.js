@@ -13,6 +13,32 @@ const text = rel => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const plain = value => JSON.parse(JSON.stringify(value));
 
+// The commands the app registers (main.rs) and the ones the page calls (main.js).
+const registered = [...text("../src-tauri/src/main.rs").matchAll(/commands::([a-z_]+_cmd)/g)].map(m => m[1]);
+const called = [...new Set([...text("../src/main.js").matchAll(/invoke\("([a-z_]+_cmd)"/g)].map(m => m[1]))];
+
+function load(search = "") {
+    const listeners = {};
+    const context = { location: { search }, setTimeout, clearTimeout, console };
+    context.window = context;
+    for (const file of ["fixtures.js", "stub.js"]) {
+        vm.runInNewContext(text(`../preview/${file}`), context);
+    }
+    return context;
+}
+
+test("the stand-in answers every command the app registers and every command the page calls", () => {
+    assert.ok(registered.length >= 19, "main.rs lists few commands: has its layout changed?");
+    const { __TAURI__ } = load();
+    const have = __TAURI__.core.commands;
+    for (const name of new Set([...registered, ...called])) {
+        assert.ok(have.includes(name), `no stand-in for ${name}`);
+    }
+    for (const name of have) {
+        assert.ok(registered.includes(name), `${name} is in the stand-in but not registered in main.rs`);
+    }
+});
+
 // --- the sample data on its own ---
 
 function fixtures(search = "") {

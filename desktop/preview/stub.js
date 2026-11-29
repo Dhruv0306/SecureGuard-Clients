@@ -1,0 +1,101 @@
+// A stand-in for the Tauri bridge (window.__TAURI__), so the real page can run
+// in a browser with sample data. Load fixtures.js first. What the commands
+// return is chosen by flags in the address: ?state=results,blocking-on. The
+// flags are results (default), clean, stopped, scanning (a scan that runs until
+// cancelled), blocking-on, blocking-unsupported, key-saved, key-env,
+// sync-failed, sync-cooldown and first-run. The view is picked by the page's
+// own hash, for example #history.
+
+(function (root) {
+    const F = root.PreviewFixtures;
+    const flags = F.parseFlags(root.location && root.location.search);
+
+    let domains = F.domains();
+    let keySaved = false;
+    let finishScan = null;
+    const handlers = {};
+
+    const emit = (name, payload) => (handlers[name] || []).forEach(fn => fn({ payload }));
+
+    function progress() {
+        emit("scan-progress", {
+            current_dir: "C:\\Users\\Meera\\Downloads",
+            scanned: 4210,
+            findings: 2,
+            new_findings: F.FINDINGS.slice(0, 2),
+        });
+    }
+
+    function scan() {
+        progress();
+        if (flags.has("scanning")) {
+            return new Promise(resolve => { finishScan = resolve; });
+        }
+        return Promise.resolve(F.report(flags));
+    }
+
+    const commands = {
+        scan_file_cmd: async args => ({ ...F.FINDINGS[0].result, file_name: String(args.path).split(/[\\/]/).pop() }),
+        scan_folder_cmd: scan,
+        scan_selected_cmd: scan,
+        scan_quick_cmd: scan,
+        scan_full_cmd: scan,
+        scan_places_cmd: async () => F.places(),
+        cancel_scan_cmd: async () => {
+            const running = finishScan !== null;
+            if (running) {
+                finishScan(F.report(new Set(["stopped"])));
+                finishScan = null;
+            }
+            return running;
+        },
+        exit_app_cmd: async () => null,
+        recent_scans_cmd: async () => F.recent(),
+        sync_signatures_cmd: async () => F.sync(flags),
+        signature_status_cmd: async () => F.signatureStatus(flags),
+        auth_key_status_cmd: async () => F.keyStatus(flags, keySaved),
+        save_auth_key_cmd: async () => {
+            keySaved = true;
+            return F.keyStatus(flags, keySaved);
+        },
+        clear_auth_key_cmd: async () => {
+            keySaved = false;
+            return F.keyStatus(new Set(), false);
+        },
+        block_domain_cmd: async args => {
+            const name = String(args.domain).trim().toLowerCase();
+            if (name && !domains.includes(name)) domains = [...domains, name];
+            return null;
+        },
+        unblock_domain_cmd: async args => {
+            domains = domains.filter(d => d !== args.domain);
+            return null;
+        },
+        list_blocked_domains_cmd: async () => domains.slice(),
+        helper_status_cmd: async () => F.helper(flags),
+        enable_blocking_cmd: async () => {
+            flags.add("blocking-on");
+            return null;
+        },
+    };
+
+    root.__TAURI__ = {
+        core: {
+            commands: Object.keys(commands),
+            invoke: (name, args) => {
+                if (!(name in commands)) return Promise.reject(`unknown command ${name}`);
+                return commands[name](args || {});
+            },
+        },
+        event: {
+            listen: async (name, fn) => {
+                (handlers[name] ||= []).push(fn);
+                return () => { handlers[name] = (handlers[name] || []).filter(h => h !== fn); };
+            },
+        },
+        dialog: {
+            open: async options => (options && options.directory ? "C:\\Users\\Meera\\Downloads" : "C:\\Users\\Meera\\Downloads\\invoice_Q3_2026.pdf.exe"),
+            confirm: async () => true,
+        },
+    };
+})(window);
