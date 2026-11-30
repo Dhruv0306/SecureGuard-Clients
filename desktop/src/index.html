@@ -3,117 +3,139 @@
 <head>
     <meta charset="UTF-8" />
     <title>SecureGuard</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="tokens.css" />
+    <link rel="stylesheet" href="shell.css" />
 </head>
 <body>
-    <header>
-        <h1>SecureGuard</h1>
-        <button id="sync-btn">Sync signatures</button>
-        <span id="sync-status"></span>
+    <header class="toolbar">
+        <span class="brand"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>SecureGuard</span>
     </header>
 
-    <details id="key-section">
-        <summary>abuse.ch Auth-Key (needed for Sync)</summary>
-        <p class="hint">
-            The key is free: make an account at auth.abuse.ch and copy the key from there.
-            It is kept on this computer in the app's data folder, not encrypted.
-        </p>
-        <div class="domain-input-row">
-            <input
-                id="key-input"
-                type="password"
-                placeholder="Paste the key"
-                aria-label="abuse.ch Auth-Key"
-                autocomplete="off"
-                spellcheck="false"
-            />
-            <button id="key-save-btn">Save key</button>
-            <button id="key-remove-btn" class="hidden">Remove saved key</button>
-        </div>
-        <div id="key-status" class="hint" aria-live="polite"></div>
-    </details>
+    <div class="shell">
+        <aside class="sidebar">
+            <nav class="nav" aria-label="Views">
+                <a href="#scan" data-nav="scan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Scan</a>
+                <a href="#history" data-nav="history"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History</a>
+                <a href="#blocking" data-nav="blocking"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>Site blocking</a>
+                <a href="#signatures" data-nav="signatures"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>Signatures</a>
+            </nav>
+        </aside>
 
-    <main>
-        <section id="folder-scan-section">
-            <h2>Scan</h2>
-            <div class="scan-controls">
-                <button id="scan-folder-btn">Scan a folder&hellip;</button>
-                <label class="checkbox">
-                    <input type="checkbox" id="recursive-checkbox" checked />
-                    Include subfolders
-                </label>
-                <button id="quick-scan-btn">Quick scan</button>
-                <button id="full-scan-btn">Full scan</button>
-                <button id="cancel-scan-btn" class="cancel-btn hidden">Cancel</button>
-            </div>
-            <p class="hint">
-                SecureGuard reports files. It does not quarantine or delete them yet.
-            </p>
-
-            <div id="scan-progress" class="hidden">
-                <div id="progress-text"></div>
-                <div id="progress-dir"></div>
-            </div>
-            <div id="scan-banner" class="hidden" aria-live="polite"></div>
-            <div id="scan-summary" class="hidden" aria-live="polite">
-                <div id="summary-text"></div>
-                <div id="skipped-text" class="hint"></div>
-            </div>
-
-            <div id="scan-results" class="hidden">
-                <p id="no-findings" class="hint hidden">Nothing was flagged.</p>
-                <h3 id="malicious-heading" class="hidden">Likely malicious (0)</h3>
-                <ul id="malicious-list" class="finding-list"></ul>
-                <details id="suspicious-group" class="hidden">
-                    <summary id="suspicious-summary">Worth a look (0)</summary>
+        <main class="views">
+            <section data-view="scan">
+                <section id="folder-scan-section">
+                    <h1>Scan</h1>
+                    <div class="scan-controls">
+                        <button id="scan-folder-btn">Scan a folder&hellip;</button>
+                        <label class="checkbox">
+                            <input type="checkbox" id="recursive-checkbox" checked />
+                            Include subfolders
+                        </label>
+                        <button id="quick-scan-btn">Quick scan</button>
+                        <button id="full-scan-btn">Full scan</button>
+                        <button id="cancel-scan-btn" class="cancel-btn hidden">Cancel</button>
+                    </div>
                     <p class="hint">
-                        These are not confirmed threats. Packed installers and temporary
-                        files often look like this.
+                        SecureGuard reports files. It does not quarantine or delete them yet.
                     </p>
-                    <ul id="suspicious-list" class="finding-list"></ul>
+
+                    <div id="scan-progress" class="hidden">
+                        <div id="progress-text"></div>
+                        <div id="progress-dir"></div>
+                    </div>
+                    <div id="scan-banner" class="hidden" aria-live="polite"></div>
+                    <div id="scan-summary" class="hidden" aria-live="polite">
+                        <div id="summary-text"></div>
+                        <div id="skipped-text" class="hint"></div>
+                    </div>
+
+                    <div id="scan-results" class="hidden">
+                        <p id="no-findings" class="hint hidden">Nothing was flagged.</p>
+                        <h3 id="malicious-heading" class="hidden">Likely malicious (0)</h3>
+                        <ul id="malicious-list" class="finding-list"></ul>
+                        <details id="suspicious-group" class="hidden">
+                            <summary id="suspicious-summary">Worth a look (0)</summary>
+                            <p class="hint">
+                                These are not confirmed threats. Packed installers and temporary
+                                files often look like this.
+                            </p>
+                            <ul id="suspicious-list" class="finding-list"></ul>
+                        </details>
+                    </div>
+                </section>
+
+                <section id="scan-section">
+                    <h2>Scan a single file</h2>
+                    <button id="pick-file-btn">Choose file to scan…</button>
+                    <span id="picked-file"></span>
+                    <div id="verdict-panel" class="hidden">
+                        <div id="verdict-badge"></div>
+                        <div id="verdict-details"></div>
+                    </div>
+                </section>
+            </section>
+
+            <section data-view="history" id="history-section">
+                <h1>Recent scans</h1>
+                <ul id="history-list"></ul>
+            </section>
+
+            <section data-view="blocking" id="domain-block-section">
+                <h1>Blocked domains</h1>
+                <p class="hint">
+                    The privileged helper is the only process that writes the hosts file.
+                </p>
+                <div class="helper-row">
+                    <span id="helper-status">Checking site blocking&hellip;</span>
+                    <button id="enable-helper-btn" hidden>Enable site blocking</button>
+                </div>
+                <div class="domain-input-row">
+                    <input
+                        id="domain-input"
+                        type="text"
+                        placeholder="malware.example.com"
+                        autocomplete="off"
+                    />
+                    <button id="block-domain-btn">Block</button>
+                </div>
+                <span id="domain-status"></span>
+                <ul id="blocked-domains-list"></ul>
+            </section>
+
+            <section data-view="signatures">
+                <h1>Signatures</h1>
+                <div class="scan-controls">
+                    <button id="sync-btn">Sync signatures</button>
+                    <span id="sync-status"></span>
+                </div>
+
+                <details id="key-section">
+                    <summary>abuse.ch Auth-Key (needed for Sync)</summary>
+                    <p class="hint">
+                        The key is free: make an account at auth.abuse.ch and copy the key from there.
+                        It is kept on this computer in the app's data folder, not encrypted.
+                    </p>
+                    <div class="domain-input-row">
+                        <input
+                            id="key-input"
+                            type="password"
+                            placeholder="Paste the key"
+                            aria-label="abuse.ch Auth-Key"
+                            autocomplete="off"
+                            spellcheck="false"
+                        />
+                        <button id="key-save-btn">Save key</button>
+                        <button id="key-remove-btn" class="hidden">Remove saved key</button>
+                    </div>
+                    <div id="key-status" class="hint" aria-live="polite"></div>
                 </details>
-            </div>
-        </section>
-
-        <section id="scan-section">
-            <h2>Scan a single file</h2>
-            <button id="pick-file-btn">Choose file to scan…</button>
-            <span id="picked-file"></span>
-            <div id="verdict-panel" class="hidden">
-                <div id="verdict-badge"></div>
-                <div id="verdict-details"></div>
-            </div>
-        </section>
-
-        <section id="history-section">
-            <h2>Recent scans</h2>
-            <ul id="history-list"></ul>
-        </section>
-
-        <section id="domain-block-section">
-            <h2>Blocked domains</h2>
-            <p class="hint">
-                The privileged helper is the only process that writes the hosts file.
-            </p>
-            <div class="helper-row">
-                <span id="helper-status">Checking site blocking\u2026</span>
-                <button id="enable-helper-btn" hidden>Enable site blocking</button>
-            </div>
-            <div class="domain-input-row">
-                <input
-                    id="domain-input"
-                    type="text"
-                    placeholder="malware.example.com"
-                    autocomplete="off"
-                />
-                <button id="block-domain-btn">Block</button>
-            </div>
-            <span id="domain-status"></span>
-            <ul id="blocked-domains-list"></ul>
-        </section>
-    </main>
+            </section>
+        </main>
+    </div>
 
     <script src="scan-view.js"></script>
+    <script src="view-model.js"></script>
+    <script src="nav.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

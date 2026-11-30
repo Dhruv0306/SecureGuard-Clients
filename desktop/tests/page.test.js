@@ -1,0 +1,133 @@
+// Checks the page against the script that drives it, as plain text: no DOM
+// library, no browser. It keeps a move of markup from breaking main.js
+// (an element it reads by id going missing makes the whole script throw).
+// Run with `node --test "desktop/tests/**/*.test.js"`.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+
+const read = name => fs.readFileSync(new URL(`../src/${name}`, import.meta.url), "utf8");
+const page = read("index.html");
+const main = read("main.js");
+
+const idsIn = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
+
+test("every element main.js looks up by id is in the page exactly once", () => {
+    const wanted = [...main.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
+    assert.ok(wanted.length > 30, "main.js looks up few ids: has the lookup style changed?");
+    const present = idsIn(page);
+    for (const id of new Set(wanted)) {
+        const times = present.filter(p => p === id).length;
+        assert.equal(times, 1, `#${id} appears ${times} times in index.html`);
+    }
+});
+
+test("no id is used twice in the page", () => {
+    const present = idsIn(page);
+    const repeated = present.filter((id, i) => present.indexOf(id) !== i);
+    assert.deepEqual(repeated, []);
+});
+
+test("scan-view.js is loaded before main.js, which reads window.ScanView", () => {
+    const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+    assert.ok(scripts.includes("scan-view.js") && scripts.includes("main.js"));
+    assert.ok(scripts.indexOf("scan-view.js") < scripts.indexOf("main.js"));
+});
+
+test("shell.css uses only colours defined in tokens.css and has no colour of its own", () => {
+    const shell = read("shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const tokens = read("tokens.css");
+    const defined = new Set([...tokens.matchAll(/--([a-z-]+)\s*:/g)].map(m => m[1]));
+    const used = [...shell.matchAll(/var\(--([a-z-]+)/g)].map(m => m[1]);
+    assert.ok(used.length > 20, "shell.css uses few tokens");
+    for (const name of new Set(used)) {
+        assert.ok(defined.has(name), `--${name} is not defined in tokens.css`);
+    }
+    assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(shell), "shell.css has a hex colour");
+    assert.ok(!/\b(?:rgb|hsl|oklch)a?\(/.test(shell), "shell.css has a colour function");
+});
+
+test("shell.css sets no font size in pixels", () => {
+    const shell = read("shell.css").replace(/\/\*[\s\S]*?\*\//g, "");
+    const fontSizes = [...shell.matchAll(/font(?:-size)?\s*:[^;]*;/g)].map(m => m[0]);
+    for (const decl of fontSizes) {
+        assert.ok(!/\d\s*px/.test(decl), `pixel font size: ${decl}`);
+    }
+});
+
+const VIEWS = ["scan", "history", "blocking", "signatures"];
+const navLinks = () => [...page.matchAll(/<a\s+href="#([a-z]+)"\s+data-nav="([a-z]+)"/g)].map(m => ({ href: m[1], nav: m[2] }));
+
+test("the sidebar has one link for each of the four views, each pointing at its own hash", () => {
+    const links = navLinks();
+    assert.deepEqual(links.map(l => l.nav), VIEWS);
+    for (const l of links) {
+        assert.equal(l.href, l.nav, `link ${l.nav} points at #${l.href}`);
+    }
+});
+
+test("every view in the page has a link, and the Scan view is there once", () => {
+    const views = [...page.matchAll(/<section\s+data-view="([a-z]+)"/g)].map(m => m[1]);
+    assert.equal(views.filter(v => v === "scan").length, 1);
+    for (const v of views) {
+        assert.ok(VIEWS.includes(v), `unknown view ${v}`);
+    }
+    assert.equal(new Set(views).size, views.length, "a view appears twice");
+});
+
+test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
+    const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "main.js"]);
+    assert.match(main, /Nav\.start\(window\)/);
+});
+
+// The text of the <section data-view="name"> element, with its nested sections.
+function viewBlock(name) {
+    const start = page.indexOf(`<section data-view="${name}"`);
+    assert.ok(start !== -1, `no ${name} view`);
+    let depth = 0;
+    for (const m of page.slice(start).matchAll(/<section\b|<\/section>/g)) {
+        depth += m[0] === "</section>" ? -1 : 1;
+        if (depth === 0) return page.slice(start, start + m.index + m[0].length);
+    }
+    throw new Error(`the ${name} view is not closed`);
+}
+
+test("the Signatures view holds the sync button, its status and the key controls", () => {
+    const ids = idsIn(viewBlock("signatures"));
+    for (const id of ["sync-btn", "sync-status", "key-section", "key-input", "key-save-btn", "key-remove-btn", "key-status"]) {
+        assert.ok(ids.includes(id), `#${id} is not in the Signatures view`);
+    }
+    assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
+});
+
+test("the History view holds the recent scans list", () => {
+    assert.ok(idsIn(viewBlock("history")).includes("history-list"));
+    assert.match(viewBlock("history"), /<h1>Recent scans<\/h1>/);
+});
+
+test("the Site blocking view holds the helper status, the domain form and the blocked list", () => {
+    const ids = idsIn(viewBlock("blocking"));
+    for (const id of ["helper-status", "enable-helper-btn", "domain-input", "block-domain-btn", "domain-status", "blocked-domains-list"]) {
+        assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
+    }
+    assert.match(viewBlock("blocking"), /<h1>Blocked domains<\/h1>/);
+});
+
+test("every view the sidebar links to exists in the page", () => {
+    for (const { nav } of navLinks()) {
+        assert.ok(page.includes(`<section data-view="${nav}"`), `no ${nav} view`);
+    }
+});
+
+test("the page links tokens.css then shell.css, and the old stylesheet is gone", () => {
+    const sheets = [...page.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(sheets, ["tokens.css", "shell.css"]);
+    assert.ok(!fs.existsSync(new URL("../src/style.css", import.meta.url)), "style.css is still there");
+});
+
+test("no escape sequence is written out as text in the page, and the checking text ends in an ellipsis", () => {
+    assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
+    assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
+});
