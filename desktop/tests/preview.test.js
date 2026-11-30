@@ -153,3 +153,34 @@ test("the harness files contain no em dash or en dash", () => {
         assert.ok(!/[\u2013\u2014]/.test(text(`../preview/${file}`)), `${file} contains a dash`);
     }
 });
+
+// --- the preview page ---
+
+const srcPage = text("../src/index.html");
+const previewPage = () => text("../preview/index.html");
+
+test("the preview page links the same stylesheets as the app, in the same order, from ../src", () => {
+    const sheets = html => [...html.matchAll(/<link\s+rel="stylesheet"\s+href="([^"]+)"/g)].map(m => m[1]);
+    assert.deepEqual(sheets(previewPage()), sheets(srcPage).map(name => `../src/${name}`));
+});
+
+test("the loader takes the page and its script list from ../src/index.html, so it cannot drift", () => {
+    const loader = text("../preview/preview.js");
+    assert.match(loader, /fetch\("\.\.\/src\/index\.html"\)/);
+    for (const script of [...srcPage.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1])) {
+        assert.ok(!loader.includes(script), `preview.js names ${script}; it should read the list from the page`);
+    }
+    assert.match(previewPage(), /<script src="preview\.js"><\/script>/);
+});
+
+test("the README names the flags the stand-in understands", () => {
+    const readme = text("../preview/README.md");
+    const stub = text("../preview/stub.js");
+    const flags = ["results", "clean", "stopped", "scanning", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run"];
+    for (const flag of flags) {
+        assert.ok(readme.includes(`\`${flag}\``), `README does not mention ${flag}`);
+    }
+    assert.ok(/python -m http\.server/.test(readme), "README does not say how to serve the folder");
+    assert.ok(!/[\u2013\u2014]/.test(readme + text("../preview/preview.js") + previewPage()));
+    assert.ok(stub.includes("blocking-unsupported"), "the flag list in this test is out of date");
+});
