@@ -69,3 +69,45 @@ test("attributes and the class list behave like the browser's", () => {
     el.classList.remove("a");
     assert.equal(el.className, "c");
 });
+
+test("listeners run in order with the event, and click dispatches a click", () => {
+    const doc = createDocument();
+    const el = doc.createElement("button");
+    const seen = [];
+    el.addEventListener("click", e => seen.push(["first", e.type, e.target === el]));
+    el.addEventListener("click", () => seen.push(["second"]));
+    el.click();
+    el.dispatch("keydown", { key: "ArrowRight" });
+    assert.deepEqual(seen, [["first", "click", true], ["second"]]);
+    let key = "";
+    el.addEventListener("keydown", e => { key = e.key; });
+    el.dispatch("keydown", { key: "ArrowRight" });
+    assert.equal(key, "ArrowRight");
+});
+
+test("elements are found by id, class, attribute and tag, in document order", () => {
+    const doc = createDocument();
+    const list = doc.createElement("ul");
+    list.id = "list";
+    for (const [name, cls] of [["a", "row open"], ["b", "row"]]) {
+        const li = doc.createElement("li");
+        li.className = cls;
+        li.setAttribute("data-key", name);
+        list.append(li);
+    }
+    doc.body.append(list);
+    assert.equal(doc.getElementById("list"), list);
+    assert.equal(doc.getElementById("missing"), null);
+    assert.equal(list.querySelectorAll(".row").length, 2);
+    assert.equal(list.querySelector(".open").getAttribute("data-key"), "a");
+    assert.equal(list.querySelector('[data-key="b"]').className, "row");
+    assert.equal(doc.querySelectorAll("li").length, 2);
+    assert.equal(list.querySelector("[data-key]").getAttribute("data-key"), "a");
+});
+
+test("focus is remembered on the document", () => {
+    const doc = createDocument();
+    const el = doc.createElement("button");
+    el.focus();
+    assert.equal(doc.activeElement, el);
+});
