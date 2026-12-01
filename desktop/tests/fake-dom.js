@@ -111,6 +111,7 @@ class FakeElement {
 export function createDocument() {
     const doc = { activeElement: null };
     doc.createElement = tag => new FakeElement(tag, doc);
+    doc.createElementNS = (_namespace, tag) => doc.createElement(tag);
     doc.body = doc.createElement("body");
     doc.getElementById = id => doc.body.querySelector(`#${id}`);
     doc.querySelector = selector => doc.body.querySelector(selector);

@@ -111,3 +111,13 @@ test("focus is remembered on the document", () => {
     el.focus();
     assert.equal(doc.activeElement, el);
 });
+
+test("an element in a namespace (an SVG icon) is made like any other", () => {
+    const doc = createDocument();
+    const svg = doc.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.append(doc.createElementNS("http://www.w3.org/2000/svg", "path"));
+    assert.equal(svg.tagName, "svg");
+    assert.equal(svg.children[0].tagName, "path");
+    assert.equal(svg.getAttribute("viewBox"), "0 0 24 24");
+});
