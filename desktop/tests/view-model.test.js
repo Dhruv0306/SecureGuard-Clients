@@ -323,3 +323,69 @@ test("Custom lists the chosen folders shortened, or says none are chosen", () =>
 test("an unknown mode gives no text", () => {
     assert.equal(M.targetsText("weird", quickPlaces, [], []), "");
 });
+
+// --- one result row ---
+
+const rowFinding = (path, name, verdict, score, reasons = [], sha256 = "9f3a") => ({
+    path,
+    result: { file_name: name, sha256, verdict, score, contributions: reasons.map(reason => ({ reason, points: 10 })) },
+});
+
+test("a row model carries what the list shows and what the open row shows", () => {
+    const f = rowFinding("C:\\Users\\Meera\\Downloads\\invoice.pdf.exe", "invoice.pdf.exe", "Malicious", 92,
+        ["EXTENSION_MASQUERADE", "HIGH_ENTROPY_EXECUTABLE"], "abc123");
+    assert.deepEqual(plain(M.findingRowModel(f, quickPlaces)), {
+        key: "C:\\Users\\Meera\\Downloads\\invoice.pdf.exe",
+        name: "invoice.pdf.exe",
+        firstReason: "The file type does not match its name",
+        place: "Downloads",
+        score: 92,
+        verdict: "bad",
+        reasons: ["The file type does not match its name", "Executable looks packed or encrypted"],
+        path: "C:\\Users\\Meera\\Downloads\\invoice.pdf.exe",
+        sha256: "abc123",
+    });
+});
+
+test("a suspicious finding is marked sus, and any other verdict reads as sus too", () => {
+    assert.equal(M.findingRowModel(rowFinding("C:\\a\\x", "x", "Suspicious", 30), []).verdict, "sus");
+    assert.equal(M.findingRowModel(rowFinding("C:\\a\\x", "x", "Mystery", 30), []).verdict, "sus");
+});
+
+test("a finding with no reasons has an empty first reason and an empty list", () => {
+    const m = M.findingRowModel(rowFinding("C:\\a\\x", "x", "Suspicious", 30), []);
+    assert.equal(m.firstReason, "");
+    assert.deepEqual(plain(m.reasons), []);
+});
+
+test("a reason the table does not know is shown as it is", () => {
+    const m = M.findingRowModel(rowFinding("C:\\a\\x", "x", "Suspicious", 30, ["SOMETHING_NEW(x1)"]), []);
+    assert.equal(m.firstReason, "SOMETHING_NEW(x1)");
+});
+
+test("the place is the longest matching one, and empty when none matches", () => {
+    const places = [...quickPlaces, { path: "C:\\", label: "C:" }];
+    assert.equal(M.findingRowModel(rowFinding("C:\\Users\\Meera\\AppData\\Local\\Temp\\a.dll", "a.dll", "Suspicious", 5), places).place, "Temp files");
+    assert.equal(M.findingRowModel(rowFinding("C:\\Windows\\a.dll", "a.dll", "Suspicious", 5), places).place, "C:");
+    assert.equal(M.findingRowModel(rowFinding("D:\\Work\\a.dll", "a.dll", "Suspicious", 5), quickPlaces).place, "");
+});
+
+test("a missing file name falls back to the last part of the path, a missing hash to an empty string", () => {
+    const f = { path: "C:\\Users\\Meera\\Downloads\\old.zip", result: { verdict: "Suspicious", score: 9, contributions: [] } };
+    const m = M.findingRowModel(f, []);
+    assert.equal(m.name, "old.zip");
+    assert.equal(m.sha256, "");
+});
+
+test("a finding with no result at all does not throw", () => {
+    assert.doesNotThrow(() => M.findingRowModel({ path: "C:\\a\\b.exe" }, []));
+});
+
+test("rows are ordered malicious first, then suspicious, each highest score first and then by path", () => {
+    const list = [
+        rowFinding("C:\\b", "b", "Suspicious", 41), rowFinding("C:\\a", "a", "Malicious", 78),
+        rowFinding("C:\\d", "d", "Suspicious", 41), rowFinding("C:\\c", "c", "Malicious", 92),
+    ];
+    assert.deepEqual(plain(M.orderedFindings(list).map(f => f.path)), ["C:\\c", "C:\\a", "C:\\b", "C:\\d"]);
+    assert.deepEqual(plain(M.orderedFindings([])), []);
+});

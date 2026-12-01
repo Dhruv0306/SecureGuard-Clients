@@ -258,6 +258,39 @@
         return names.length > 0 ? names.join(", ") : none;
     }
 
+    function lastPart(path) {
+        const parts = String(path).split(/[\\/]/).filter(part => part !== "");
+        return parts.length > 0 ? parts[parts.length - 1] : String(path);
+    }
+
+    // One finding as plain data for a result row: what the list shows (name,
+    // first reason, place, score, verdict) and what the open row shows (every
+    // reason, the full path, the SHA-256). `verdict` is "bad" for Malicious and
+    // "sus" for anything else, which is how the page picks the icon and colour.
+    function findingRowModel(finding, places) {
+        const result = finding.result || {};
+        const place = placeOf(finding, Array.isArray(places) ? places : []);
+        const reasons = (result.contributions || []).map(contribution => S().reasonText(contribution.reason));
+        return {
+            key: finding.path,
+            name: result.file_name || lastPart(finding.path),
+            firstReason: reasons.length > 0 ? reasons[0] : "",
+            place: place ? place.label : "",
+            score: result.score,
+            verdict: result.verdict === "Malicious" ? "bad" : "sus",
+            reasons,
+            path: finding.path,
+            sha256: result.sha256 || "",
+        };
+    }
+
+    // The order the list shows: malicious first, then suspicious, each highest
+    // score first and then by path.
+    function orderedFindings(findings) {
+        const groups = S().splitFindings(findings);
+        return [...groups.malicious, ...groups.suspicious];
+    }
+
     function viewFromHash(hash) {
         if (typeof hash !== "string") {
             return "scan";
@@ -300,5 +333,6 @@
     root.ViewModel = {
         numberWord, checkedText, summarySentence, placeChips, filterFindings,
         viewFromHash, hashForView, scanRequest, shortFolder, targetsText,
+        findingRowModel, orderedFindings,
     };
 })(window);
