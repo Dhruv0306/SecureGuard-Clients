@@ -113,6 +113,129 @@ test("the selection cannot be changed while a scan runs", () => {
     assert.deepEqual(plain(S.setRecursive(running, false)), running);
 });
 
+// --- the life of one scan ---
+
+const finding = (path, verdict, score) => ({ path, result: { file_name: path.split("\\").pop(), verdict, score, contributions: [] } });
+const F_DOWN = finding("C:\\Users\\Meera\\Downloads\\a.exe", "Malicious", 92);
+const F_DESK = finding("C:\\Users\\Meera\\Desktop\\b.zip", "Suspicious", 41);
+const F_DOWN2 = finding("C:\\Users\\Meera\\Downloads\\c.dll", "Suspicious", 50);
+const report = (findings, over = {}) => ({
+    findings, scanned: 100, clean: 100 - findings.length, suspicious: findings.filter(f => f.result.verdict === "Suspicious").length,
+    malicious: findings.filter(f => f.result.verdict === "Malicious").length, elapsed_ms: 38250, stop_reason: "completed",
+    skipped_excluded: 0, skipped_too_large: 0, skipped_links_or_special: 0, unreadable_files: 0, unreadable_dirs: 0, ...over,
+});
+
+test("starting a scan clears the last result and the filter and remembers what was scanned", () => {
+    let s = loaded();
+    s = S.finish(S.startScan(s), report([F_DOWN]));
+    s = S.setFilter(S.toggleRow(s, F_DOWN.path), "x");
+    const next = leavesInputAlone(s, st => S.startScan(st));
+    assert.equal(next.phase, "scanning");
+    assert.equal(next.report, null);
+    assert.equal(next.filter, "all");
+    assert.equal(next.openRow, null);
+    assert.deepEqual(next.live, []);
+    assert.equal(next.scope.mode, "quick");
+    assert.deepEqual(next.scope.places.map(p => p.label), ["Downloads", "Desktop", "Documents"]);
+});
+
+test("a scan does not start when nothing is selected or one is running", () => {
+    let none = loaded();
+    for (const p of QUICK) none = S.togglePlace(none, p.path);
+    assert.equal(S.startScan(none).phase, "idle");
+    const running = S.startScan(loaded());
+    assert.equal(S.startScan(running), running);
+});
+
+test("only the ticked places are remembered for a Quick scan, and Custom folders get short labels", () => {
+    const s = S.togglePlace(loaded(), QUICK[1].path);
+    assert.deepEqual(S.startScan(s).scope.places.map(p => p.label), ["Downloads", "Documents"]);
+    const c = S.addFolder(S.setMode(loaded(), "custom"), "C:\\Users\\Meera\\Pictures");
+    assert.deepEqual(plain(S.startScan(c).scope.places), [{ path: "C:\\Users\\Meera\\Pictures", label: "\u2026\\Meera\\Pictures" }]);
+    assert.equal(S.startScan(S.setMode(loaded(), "full")).scope.places.length, 5);
+});
+
+test("what was scanned stays as it was when the mode changes afterwards", () => {
+    const done = S.finish(S.startScan(loaded()), report([F_DOWN]));
+    const later = S.setMode(done, "custom");
+    assert.equal(later.scope.mode, "quick");
+    assert.equal(S.chips(later)[1].label, "Downloads");
+});
+
+test("progress adds each new finding once, keeps the numbers, and is ignored when no scan runs", () => {
+    let s = S.startScan(loaded());
+    s = leavesInputAlone(s, st => S.progress(st, { scanned: 10, findings: 1, current_dir: "C:\\x", new_findings: [F_DOWN] }));
+    s = plain(S.progress(s, { scanned: 20, findings: 2, current_dir: "C:\\y", new_findings: [F_DOWN, F_DESK] }));
+    assert.deepEqual(s.live.map(f => f.path), [F_DOWN.path, F_DESK.path]);
+    assert.equal(s.progress.scanned, 20);
+    const idle = loaded();
+    assert.equal(S.progress(idle, { scanned: 1, new_findings: [F_DOWN] }), idle);
+});
+
+test("finishing keeps the report, drops the live list and the progress", () => {
+    let s = S.progress(S.startScan(loaded()), { scanned: 5, findings: 1, new_findings: [F_DOWN] });
+    s = leavesInputAlone(s, st => S.finish(st, report([F_DOWN, F_DESK])));
+    assert.equal(s.phase, "done");
+    assert.equal(s.report.findings.length, 2);
+    assert.deepEqual(s.live, []);
+    assert.equal(s.progress, null);
+});
+
+test("a failure and a single-file result each have their own phase and clear the progress", () => {
+    const running = S.progress(S.startScan(loaded()), { scanned: 5, findings: 0, new_findings: [] });
+    const failed = leavesInputAlone(running, st => S.fail(st, "A scan is already running."));
+    assert.equal(failed.phase, "error");
+    assert.equal(failed.error, "A scan is already running.");
+    assert.equal(failed.progress, null);
+    const file = plain(S.showFile(loaded(), { file_name: "a.exe", verdict: "Clean", score: 3 }));
+    assert.equal(file.phase, "file");
+    assert.equal(file.fileResult.file_name, "a.exe");
+});
+
+test("one row is open at a time, and opening the open one closes it", () => {
+    let s = loaded();
+    s = S.toggleRow(s, "a");
+    assert.equal(s.openRow, "a");
+    s = S.toggleRow(s, "b");
+    assert.equal(s.openRow, "b");
+    assert.equal(S.toggleRow(s, "b").openRow, null);
+});
+
+test("chips, filter and rows follow the findings of the scan", () => {
+    let s = S.finish(S.startScan(loaded()), report([F_DOWN, F_DESK, F_DOWN2]));
+    assert.deepEqual(plain(S.chips(s).map(c => [c.label, c.count])), [["All", 3], ["Downloads", 2], ["Desktop", 1]]);
+    assert.deepEqual(plain(S.rows(s).map(r => r.name)), ["a.exe", "c.dll", "b.zip"], "malicious first, then by score");
+    s = S.setFilter(s, QUICK[0].path);
+    assert.deepEqual(plain(S.rows(s).map(r => r.name)), ["a.exe", "c.dll"]);
+    s = S.toggleRow(s, F_DOWN2.path);
+    assert.deepEqual(plain(S.rows(s).map(r => [r.name, r.open])), [["a.exe", false], ["c.dll", true]]);
+});
+
+test("during a scan the rows are the findings found so far", () => {
+    const s = S.progress(S.startScan(loaded()), { scanned: 5, findings: 1, new_findings: [F_DESK] });
+    assert.deepEqual(plain(S.rows(s).map(r => r.name)), ["b.zip"]);
+    assert.deepEqual(plain(S.rows(loaded())), []);
+});
+
+test("the sentence input says what the screen shows in each phase", () => {
+    const VM = context.ViewModel;
+    const when = new Date(2026, 10, 11, 18, 2).getTime() / 1000;
+    const base = S.withStatus(loaded(), { total: 48731, last_checked_at: when });
+    const now = new Date(2026, 10, 28);
+    const text = st => plain(VM.summarySentence(S.summaryInput(st, now)));
+    assert.deepEqual(text(base).lines, ["Quick scan checks 3 folders. Signatures last checked 11 Nov, 18:02."]);
+    assert.deepEqual(text(S.togglePlace(base, QUICK[0].path)).lines[0].slice(0, 28), "Quick scan checks 2 folders.");
+    assert.deepEqual(text(S.setMode(base, "full")).lines[0], "Full scan checks 3 folders and 2 drives, so it can take a long time.");
+    assert.equal(text(S.setMode(base, "custom")).headline, "Choose what to scan.");
+    assert.equal(text(S.startScan(base)).headline, "Checking your files.");
+    const done = S.finish(S.startScan(base), report([F_DOWN, F_DESK]));
+    assert.equal(text(done).headline, "One file needs your attention.");
+    assert.match(text(S.setMode(done, "full")).lines.join(" "), /^1 likely malicious, 1 worth a look\. Quick scan finished/);
+    assert.equal(text(S.showFile(base, { file_name: "a.exe", verdict: "Clean", score: 3 })).headline, "This file looks clean.");
+    assert.equal(text(S.fail(base, "nope")).headline, "The scan could not start.");
+    assert.deepEqual(text(S.withStatus(loaded(), null)).lines, ["Quick scan checks 3 folders. Signatures have not been checked yet."]);
+});
+
 test("copy review: no em dash or en dash in the source", () => {
     assert.ok(!/[\u2013\u2014]/.test(fs.readFileSync(new URL("../src/scan-state.js", import.meta.url), "utf8")));
 });

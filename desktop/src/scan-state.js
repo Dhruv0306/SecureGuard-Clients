@@ -81,7 +81,110 @@
         return state.mode === "quick" ? state.checked.length > 0 : state.mode === "custom" ? state.folders.length > 0 : true;
     }
 
+    function withStatus(state, status) {
+        return { ...state, status: status || null };
+    }
+
+    const KIND = { quick: "Quick scan", full: "Full scan", custom: "Custom scan" };
+
+    // The places a scan covers, for matching findings to places: the ticked Quick
+    // places, everything Full covers, or the Custom folders with short labels.
+    function scopePlaces(state) {
+        if (state.mode === "quick") {
+            return state.places.quick.filter(place => state.checked.includes(place.path));
+        }
+        if (state.mode === "full") {
+            return state.places.full;
+        }
+        return state.folders.map(path => ({ path, label: root.ViewModel.shortFolder(path) }));
+    }
+
+    // Starts a scan: clears the last result and the filter, and remembers what is
+    // being scanned so the result still makes sense if the mode changes later.
+    function startScan(state) {
+        if (!canScan(state)) {
+            return state;
+        }
+        return {
+            ...state,
+            phase: "scanning",
+            live: [],
+            progress: null,
+            report: null,
+            fileResult: null,
+            error: "",
+            filter: "all",
+            openRow: null,
+            scope: { mode: state.mode, places: scopePlaces(state) },
+        };
+    }
+
+    // Adds what the scan has found so far, each finding once, and keeps the numbers.
+    function progress(state, payload) {
+        if (!running(state)) {
+            return state;
+        }
+        const seen = new Set(state.live.map(finding => finding.path));
+        const fresh = ((payload && payload.new_findings) || []).filter(finding => !seen.has(finding.path));
+        return { ...state, progress: payload, live: [...state.live, ...fresh] };
+    }
+
+    function finish(state, report) {
+        return { ...state, phase: "done", report, live: [], progress: null };
+    }
+
+    function fail(state, text) {
+        return { ...state, phase: "error", error: text, progress: null };
+    }
+
+    function showFile(state, result) {
+        return { ...state, phase: "file", fileResult: result, progress: null };
+    }
+
+    const setFilter = (state, key) => ({ ...state, filter: key });
+
+    // One row is open at a time; opening the open one closes it.
+    const toggleRow = (state, key) => ({ ...state, openRow: state.openRow === key ? null : key });
+
+    function findingsOf(state) {
+        return state.phase === "scanning" ? state.live : state.phase === "done" && state.report ? state.report.findings : [];
+    }
+
+    const scopeOf = state => (state.scope ? state.scope.places : []);
+
+    function chips(state) {
+        return root.ViewModel.placeChips(findingsOf(state), scopeOf(state));
+    }
+
+    // The rows to draw: the filtered findings in list order, as row models with
+    // an `open` flag.
+    function rows(state) {
+        const VM = root.ViewModel;
+        const shown = VM.orderedFindings(VM.filterFindings(findingsOf(state), scopeOf(state), state.filter));
+        return shown.map(finding => ({ ...VM.findingRowModel(finding, scopeOf(state)), open: finding.path === state.openRow }));
+    }
+
+    // What ViewModel.summarySentence needs for the phase the screen is in.
+    function summaryInput(state, now) {
+        const VM = root.ViewModel;
+        const mode = state.phase === "done" && state.scope ? state.scope.mode : state.mode;
+        const folders = state.mode === "quick" ? state.checked.length : state.mode === "full" ? state.places.quick.length : state.folders.length;
+        return {
+            phase: state.phase,
+            mode: state.mode,
+            kindLabel: KIND[mode],
+            foldersCount: folders,
+            drivesCount: Math.max(0, state.places.full.length - state.places.quick.length),
+            checkedText: VM.checkedText(state.status ? state.status.last_checked_at : null, now),
+            report: state.report,
+            progress: state.progress,
+            fileResult: state.fileResult,
+            error: state.error,
+        };
+    }
+
     root.ScanState = {
-        initial, withPlaces, setMode, togglePlace, addFolder, removeFolder, setRecursive, listFor, canScan,
+        initial, withPlaces, withStatus, setMode, togglePlace, addFolder, removeFolder, setRecursive, listFor, canScan,
+        startScan, progress, finish, fail, showFile, setFilter, toggleRow, chips, rows, summaryInput,
     };
 })(window);
