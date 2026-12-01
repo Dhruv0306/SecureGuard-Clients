@@ -236,6 +236,24 @@ test("the sentence input says what the screen shows in each phase", () => {
     assert.deepEqual(text(S.withStatus(loaded(), null)).lines, ["Quick scan checks 3 folders. Signatures have not been checked yet."]);
 });
 
+test("a single-file result remembers the path that was checked, and later phases forget it", () => {
+    const s = plain(S.showFile(loaded(), { file_name: "a.exe", verdict: "Clean", score: 3 }, "C:\\x\\a.exe"));
+    assert.equal(s.filePath, "C:\\x\\a.exe");
+    assert.equal(plain(S.showFile(loaded(), { file_name: "a.exe", verdict: "Clean", score: 3 })).filePath, "");
+    assert.equal(plain(S.startScan(s)).filePath, "");
+});
+
+test("asking to cancel marks the running scan as cancelling, and the end of the scan clears it", () => {
+    const running = S.startScan(loaded());
+    assert.equal(running.cancelling, false);
+    const asked = leavesInputAlone(running, st => S.requestCancel(st));
+    assert.equal(asked.cancelling, true);
+    assert.equal(plain(S.finish(S.requestCancel(running), report([]))).cancelling, false);
+    assert.equal(plain(S.fail(S.requestCancel(running), "x")).cancelling, false);
+    const idle = loaded();
+    assert.equal(S.requestCancel(idle), idle, "nothing to cancel when no scan runs");
+});
+
 test("copy review: no em dash or en dash in the source", () => {
     assert.ok(!/[\u2013\u2014]/.test(fs.readFileSync(new URL("../src/scan-state.js", import.meta.url), "utf8")));
 });

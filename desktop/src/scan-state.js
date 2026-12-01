@@ -113,6 +113,8 @@
             report: null,
             fileResult: null,
             error: "",
+            filePath: "",
+            cancelling: false,
             filter: "all",
             openRow: null,
             scope: { mode: state.mode, places: scopePlaces(state) },
@@ -130,15 +132,21 @@
     }
 
     function finish(state, report) {
-        return { ...state, phase: "done", report, live: [], progress: null };
+        return { ...state, phase: "done", report, live: [], progress: null, cancelling: false };
     }
 
     function fail(state, text) {
-        return { ...state, phase: "error", error: text, progress: null };
+        return { ...state, phase: "error", error: text, progress: null, cancelling: false };
     }
 
-    function showFile(state, result) {
-        return { ...state, phase: "file", fileResult: result, progress: null };
+    // A single-file result; `path` is the file that was checked, for the toolbar.
+    function showFile(state, result, path) {
+        return { ...state, phase: "file", fileResult: result, filePath: path || "", progress: null, cancelling: false };
+    }
+
+    // The person asked to cancel the running scan; it ends when the command returns.
+    function requestCancel(state) {
+        return running(state) ? { ...state, cancelling: true } : state;
     }
 
     const setFilter = (state, key) => ({ ...state, filter: key });
@@ -185,6 +193,6 @@
 
     root.ScanState = {
         initial, withPlaces, withStatus, setMode, togglePlace, addFolder, removeFolder, setRecursive, listFor, canScan,
-        startScan, progress, finish, fail, showFile, setFilter, toggleRow, chips, rows, summaryInput,
+        startScan, progress, finish, fail, showFile, requestCancel, setFilter, toggleRow, chips, rows, summaryInput,
     };
 })(window);
