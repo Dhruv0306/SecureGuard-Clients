@@ -278,3 +278,48 @@ test("copy review: no em dash or en dash in the source or in any string it produ
     ];
     assert.ok(!/[\u2013\u2014]/.test(JSON.stringify(outputs)));
 });
+
+// --- text for the toolbar's targets field ---
+
+const quickPlaces = [
+    { path: "C:\\Users\\Meera\\Downloads", label: "Downloads" },
+    { path: "C:\\Users\\Meera\\Desktop", label: "Desktop" },
+    { path: "C:\\Users\\Meera\\Documents", label: "Documents" },
+    { path: "C:\\Users\\Meera\\AppData\\Local\\Temp", label: "Temp files" },
+];
+
+test("a short folder name keeps its last two parts and the separator it came with", () => {
+    assert.equal(M.shortFolder("C:\\Users\\Meera\\Pictures"), "\u2026\\Meera\\Pictures");
+    assert.equal(M.shortFolder("D:\\Work"), "D:\\Work");
+    assert.equal(M.shortFolder("/home/meera/Pictures"), "\u2026/meera/Pictures");
+    assert.equal(M.shortFolder("/tmp/x"), "/tmp/x");
+    assert.equal(M.shortFolder("C:\\Users\\Meera\\Pictures\\"), "\u2026\\Meera\\Pictures", "a trailing separator is ignored");
+    assert.equal(M.shortFolder("C:\\"), "C:\\");
+    assert.equal(M.shortFolder(undefined), "");
+});
+
+test("Quick lists the checked places in the order of the list, not the order they were checked", () => {
+    const all = quickPlaces.map(p => p.path);
+    assert.equal(M.targetsText("quick", quickPlaces, all, []), "Downloads, Desktop, Documents, Temp files");
+    assert.equal(M.targetsText("quick", quickPlaces, [all[3], all[0]], []), "Downloads, Temp files");
+    assert.equal(M.targetsText("quick", quickPlaces, new Set([all[1]]), []), "Desktop");
+});
+
+test("Quick with nothing checked says no folders are chosen", () => {
+    assert.equal(M.targetsText("quick", quickPlaces, [], []), "No folders chosen");
+    assert.equal(M.targetsText("quick", [], [], []), "No folders chosen");
+});
+
+test("Full lists every place it covers, whatever is checked", () => {
+    const full = [...quickPlaces, { path: "C:\\", label: "C:" }, { path: "D:\\", label: "D:" }];
+    assert.equal(M.targetsText("full", full, [], []), "Downloads, Desktop, Documents, Temp files, C:, D:");
+});
+
+test("Custom lists the chosen folders shortened, or says none are chosen", () => {
+    assert.equal(M.targetsText("custom", [], [], ["C:\\Users\\Meera\\Pictures", "D:\\Work"]), "\u2026\\Meera\\Pictures, D:\\Work");
+    assert.equal(M.targetsText("custom", [], [], []), "No folders chosen");
+});
+
+test("an unknown mode gives no text", () => {
+    assert.equal(M.targetsText("weird", quickPlaces, [], []), "");
+});

@@ -222,6 +222,42 @@
         });
     }
 
+    // A folder for a short list: the last two parts led by an ellipsis, keeping
+    // the separator the path came with (C:\Users\Meera\Pictures gives
+    // ...\Meera\Pictures, with the ellipsis character). A path with two parts or
+    // fewer is left as it is.
+    function shortFolder(path) {
+        if (typeof path !== "string") {
+            return "";
+        }
+        const trimmed = path.replace(/[\\/]+$/, "");
+        const parts = trimmed.split(/[\\/]/).filter(part => part !== "");
+        if (parts.length < 3) {
+            return path;
+        }
+        const separator = trimmed.includes("\\") ? "\\" : "/";
+        return `${ELLIPSIS}${separator}${parts.slice(-2).join(separator)}`;
+    }
+
+    // The toolbar's read-only summary of what a scan covers. `places` is the list
+    // for the mode (the Quick places, or everything Full covers); `checked` holds
+    // the paths ticked for Quick.
+    function targetsText(mode, places, checked, customFolders) {
+        const none = "No folders chosen";
+        let names;
+        if (mode === "quick") {
+            const ticked = new Set(checked || []);
+            names = (places || []).filter(place => ticked.has(place.path)).map(place => place.label);
+        } else if (mode === "full") {
+            names = (places || []).map(place => place.label);
+        } else if (mode === "custom") {
+            names = (customFolders || []).map(shortFolder);
+        } else {
+            return "";
+        }
+        return names.length > 0 ? names.join(", ") : none;
+    }
+
     function viewFromHash(hash) {
         if (typeof hash !== "string") {
             return "scan";
@@ -263,6 +299,6 @@
 
     root.ViewModel = {
         numberWord, checkedText, summarySentence, placeChips, filterFindings,
-        viewFromHash, hashForView, scanRequest,
+        viewFromHash, hashForView, scanRequest, shortFolder, targetsText,
     };
 })(window);
