@@ -5,10 +5,15 @@
 // (view-model.js, which does the hash parsing) loaded first.
 
 (function (root) {
-    // Hides every view but `view` and marks its link as the current page.
+    // Hides every view but `view` and marks its link as the current page. An
+    // element marked data-view-only="scan" (the scan controls in the toolbar
+    // and sidebar) is shown only while that view is showing.
     function applyView(doc, view) {
         for (const section of doc.querySelectorAll("[data-view]")) {
             section.hidden = section.getAttribute("data-view") !== view;
+        }
+        for (const el of doc.querySelectorAll("[data-view-only]")) {
+            el.hidden = el.getAttribute("data-view-only") !== view;
         }
         for (const link of doc.querySelectorAll("[data-nav]")) {
             if (link.getAttribute("data-nav") === view) {

@@ -28,10 +28,13 @@ function element(attrs) {
 function page(views = ["scan", "history", "blocking", "signatures"]) {
     const sections = views.map(v => element({ "data-view": v }));
     const links = views.map(v => element({ "data-nav": v }));
+    const only = [element({ "data-view-only": "scan" }), element({ "data-view-only": "scan" }), element({ "data-view-only": "history" })];
     const doc = {
-        querySelectorAll: selector => (selector === "[data-view]" ? sections : selector === "[data-nav]" ? links : []),
+        querySelectorAll: selector => (
+            selector === "[data-view]" ? sections : selector === "[data-nav]" ? links : selector === "[data-view-only]" ? only : []
+        ),
     };
-    return { doc, sections, links };
+    return { doc, sections, links, only };
 }
 
 const shown = p => p.sections.filter(s => !s.hidden).map(s => s.attrs["data-view"]);
@@ -89,4 +92,14 @@ test("a page with a view or a link missing does not throw", () => {
     assert.doesNotThrow(() => Nav.applyView(p.doc, "blocking"));
     assert.deepEqual(shown(p), [], "no view matches, none is shown");
     assert.doesNotThrow(() => Nav.applyView({ querySelectorAll: () => [] }, "scan"));
+});
+
+test("an element marked for one view is shown only while that view is showing", () => {
+    const p = page();
+    Nav.applyView(p.doc, "scan");
+    assert.deepEqual(p.only.map(e => e.hidden), [false, false, true]);
+    Nav.applyView(p.doc, "history");
+    assert.deepEqual(p.only.map(e => e.hidden), [true, true, false]);
+    Nav.applyView(p.doc, "signatures");
+    assert.deepEqual(p.only.map(e => e.hidden), [true, true, true]);
 });
