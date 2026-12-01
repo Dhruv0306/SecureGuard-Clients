@@ -131,3 +131,42 @@ test("no escape sequence is written out as text in the page, and the checking te
     assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
     assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
 });
+
+// --- the new Scan screen's markup ---
+
+const SCAN_IDS = ["sc-mode", "sc-targets", "sc-go", "sc-side", "sc-headline", "sc-lines", "sc-banner", "sc-progress",
+    "sc-chips", "sc-list", "sc-detail"];
+
+test("the new Scan screen's containers are each in the page once", () => {
+    const present = idsIn(page);
+    for (const id of SCAN_IDS) {
+        assert.equal(present.filter(p => p === id).length, 1, `#${id}`);
+    }
+});
+
+test("the toolbar controls and the sidebar block are each marked for the Scan view only", () => {
+    for (const id of ["sc-mode", "sc-targets", "sc-go", "sc-side"]) {
+        const tag = page.match(new RegExp(`<[a-z]+[^>]*\\sid="${id}"[^>]*>`));
+        assert.ok(tag, `#${id} is missing`);
+        assert.match(tag[0], /data-view-only="scan"/, `#${id} is not marked for the Scan view`);
+    }
+});
+
+test("the mode switch is a radio group of Quick, Full and Custom with names", () => {
+    const group = page.match(/<div[^>]*id="sc-mode"[^>]*>/)[0];
+    assert.match(group, /role="radiogroup"/);
+    assert.match(group, /aria-label="[^"]+"/);
+    const buttons = [...page.matchAll(/<button[^>]*data-mode="([a-z]+)"[^>]*>([^<]*)<\/button>/g)];
+    assert.deepEqual(buttons.map(b => b[1]), ["quick", "full", "custom"]);
+    assert.deepEqual(buttons.map(b => b[2].trim()), ["Quick", "Full", "Custom"]);
+    for (const b of buttons) {
+        assert.match(b[0], /role="radio"/);
+        assert.match(b[0], /aria-checked="(true|false)"/);
+    }
+});
+
+test("the result list is a list, and the sentence is announced politely", () => {
+    assert.match(page, /<ul[^>]*id="sc-list"/);
+    assert.match(page, /id="sc-lines"[^>]*aria-live="polite"|aria-live="polite"[^>]*id="sc-lines"/);
+    assert.match(page, /<h1[^>]*id="sc-headline"/);
+});

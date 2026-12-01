@@ -9,10 +9,18 @@
 <body>
     <header class="toolbar">
         <span class="brand"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5l7 2.5v5.5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z"/></svg>SecureGuard</span>
+        <div id="sc-mode" class="seg" role="radiogroup" aria-label="What to scan" data-view-only="scan">
+            <button type="button" role="radio" data-mode="quick" aria-checked="true">Quick</button>
+            <button type="button" role="radio" data-mode="full" aria-checked="false">Full</button>
+            <button type="button" role="radio" data-mode="custom" aria-checked="false">Custom</button>
+        </div>
+        <div id="sc-targets" class="targets" aria-label="What this scan checks" data-view-only="scan"></div>
+        <button id="sc-go" type="button" class="go" data-view-only="scan"></button>
     </header>
 
     <div class="shell">
         <aside class="sidebar">
+            <div id="sc-side" class="side-block" data-view-only="scan"></div>
             <nav class="nav" aria-label="Views">
                 <a href="#scan" data-nav="scan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Scan</a>
                 <a href="#history" data-nav="history"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History</a>
@@ -23,6 +31,16 @@
 
         <main class="views">
             <section data-view="scan">
+                <div class="sc-main">
+                    <h1 id="sc-headline"></h1>
+                    <div id="sc-lines" aria-live="polite"></div>
+                    <div id="sc-banner" class="hidden"></div>
+                    <div id="sc-progress" class="hidden"><div class="bar"><i></i></div></div>
+                    <div id="sc-chips" class="chips" role="group" aria-label="Filter by folder"></div>
+                    <ul id="sc-list"></ul>
+                    <div id="sc-detail"></div>
+                </div>
+
                 <section id="folder-scan-section">
                     <h1>Scan</h1>
                     <div class="scan-controls">
