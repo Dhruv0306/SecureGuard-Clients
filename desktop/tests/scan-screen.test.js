@@ -429,3 +429,74 @@ test("a file name or reason with markup in it is shown as text, and drawing agai
     assert.equal(rowItems(els)[0].querySelector(".name").textContent, "<img src=x onerror=alert(1)>.exe");
     assert.equal(els.list.querySelectorAll("img").length, 0);
 });
+
+// --- the single-file result ---
+
+const FILE = "C:\\Users\\Meera\\Downloads\\invoice.pdf.exe";
+const checked = (verdict, score, reasons = [], name = "invoice.pdf.exe") =>
+    S.showFile(ready(), { file_name: name, sha256: "9f3a41", verdict, score, contributions: reasons.map(reason => ({ reason, points: 10 })) }, FILE);
+
+test("a malicious file: the verdict word, its score, every reason, the path and the SHA-256", () => {
+    const { doc, els } = page();
+    Screen.drawDetail(doc, els, checked("Malicious", 92, ["EXTENSION_MASQUERADE", "HIGH_ENTROPY_EXECUTABLE"]));
+    const panel = els.detail;
+    assert.ok(panel.querySelector(".verd").classList.contains("bad"));
+    assert.equal(panel.querySelector(".word").textContent, "Likely malicious");
+    assert.equal(panel.querySelector(".s").textContent, "92");
+    assert.equal(panel.querySelector(".why-title").textContent, "Why it was flagged");
+    assert.deepEqual(panel.querySelector(".why-l").querySelectorAll("li").map(li => li.textContent),
+        ["The file type does not match its name", "Executable looks packed or encrypted"]);
+    assert.equal(panel.querySelector(".path").textContent, FILE);
+    assert.equal(panel.querySelector(".sha").textContent, "9f3a41");
+});
+
+test("a suspicious file and a clean file have their own word, class and icon", () => {
+    const { doc, els } = page();
+    Screen.drawDetail(doc, els, checked("Suspicious", 41, ["ZIP_CONTAINS_EXECUTABLE_ENTRY"]));
+    assert.ok(els.detail.querySelector(".verd").classList.contains("sus"));
+    assert.equal(els.detail.querySelector(".word").textContent, "Worth a look");
+    const sus = els.detail.querySelector("svg").children.map(c => c.getAttribute("d")).join("|");
+    Screen.drawDetail(doc, els, checked("Clean", 3));
+    assert.ok(els.detail.querySelector(".verd").classList.contains("ok"));
+    assert.equal(els.detail.querySelector(".word").textContent, "Clean");
+    assert.equal(els.detail.querySelector(".why-title").textContent, "What was found");
+    assert.deepEqual(els.detail.querySelector(".why-l").querySelectorAll("li").map(li => li.textContent), ["No signs of malware were found."]);
+    assert.notEqual(els.detail.querySelector("svg").children.map(c => c.getAttribute("d")).join("|"), sus);
+});
+
+test("a file that is not clean but has no reasons says so", () => {
+    const { doc, els } = page();
+    Screen.drawDetail(doc, els, checked("Suspicious", 20));
+    assert.deepEqual(els.detail.querySelector(".why-l").querySelectorAll("li").map(li => li.textContent), ["No reasons were recorded."]);
+});
+
+test("the path falls back to the file name, and offers to check another file", () => {
+    const { doc, els } = page();
+    Screen.drawDetail(doc, els, S.showFile(ready(), { file_name: "a.exe", verdict: "Clean", score: 1 }, ""));
+    assert.equal(els.detail.querySelector(".path").textContent, "a.exe");
+    assert.equal(els.detail.querySelector(".sha").textContent, "");
+    const again = els.detail.querySelector('[data-action="pick-file"]');
+    assert.equal(again.textContent, "Check another file\u2026");
+});
+
+test("the detail is empty in every other phase, and drawing again replaces it", () => {
+    const { doc, els } = page();
+    Screen.drawDetail(doc, els, checked("Clean", 1));
+    Screen.drawDetail(doc, els, checked("Clean", 1));
+    assert.equal(els.detail.querySelectorAll(".verd").length, 1);
+    for (const state of [ready(), S.startScan(ready()), S.fail(ready(), "x"), withResults()]) {
+        Screen.drawDetail(doc, els, state);
+        assert.equal(els.detail.children.length, 0);
+    }
+});
+
+test("a file name, reason or path with markup in it is shown as text in the detail", () => {
+    const { doc, els } = page();
+    const s = S.showFile(ready(), { file_name: "x", sha256: "<u>", verdict: "Malicious", score: 9,
+        contributions: [{ reason: "<script>alert(1)</script>", points: 1 }] }, "C:\\<i>p</i>\\x");
+    Screen.drawDetail(doc, els, s);
+    assert.equal(els.detail.querySelector(".path").textContent, "C:\\<i>p</i>\\x");
+    assert.equal(els.detail.querySelector(".why-l").querySelector("li").textContent, "<script>alert(1)</script>");
+    assert.equal(els.detail.querySelector(".sha").textContent, "<u>");
+    for (const tag of ["script", "i", "u"]) assert.equal(els.detail.querySelectorAll(tag).length, 0, tag);
+});

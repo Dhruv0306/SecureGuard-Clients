@@ -14,6 +14,7 @@
         stop: [["rect", { x: "7", y: "7", width: "10", height: "10", rx: "1.5" }]],
         warn: [["path", { d: "M12 4.5l8.5 15h-17z" }], ["path", { d: "M12 10v4.5M12 17.2v.1" }]],
         bad: [["path", { d: "M8.5 3.5h7l5 5v7l-5 5h-7l-5-5v-7z" }], ["path", { d: "M9 9l6 6M15 9l-6 6" }]],
+        ok: [["circle", { cx: "12", cy: "12", r: "8.5" }], ["path", { d: "M8.5 12.3l2.5 2.5 4.7-5" }]],
         plus: [["path", { d: "M12 5v14M5 12h14" }]],
         x: [["path", { d: "M7 7l10 10M17 7L7 17" }]],
         file: [["path", { d: "M7 3.5h6.5L18 8v12.5H7z" }], ["path", { d: "M13.5 3.5V8H18" }]],
@@ -229,5 +230,36 @@
         drawList(doc, els, state);
     }
 
-    root.ScanScreen = { drawToolbar, drawSidebar, drawSentence, drawResults, icon, text, button };
+    const FILE_VERDICT = {
+        Malicious: { kind: "bad", shape: "bad", word: "Likely malicious" },
+        Suspicious: { kind: "sus", shape: "warn", word: "Worth a look" },
+        Clean: { kind: "ok", shape: "ok", word: "Clean" },
+    };
+
+    // The result of checking one file: the verdict and score, why, the path and
+    // the SHA-256. Empty in every other phase.
+    function drawDetail(doc, els, state) {
+        if (state.phase !== "file") {
+            els.detail.replaceChildren();
+            return;
+        }
+        const result = state.fileResult || {};
+        const verdict = FILE_VERDICT[result.verdict] || { kind: "sus", shape: "warn", word: "Checked" };
+        const reasons = (result.contributions || []).map(c => root.ScanView.reasonText(c.reason));
+        const none = result.verdict === "Clean" ? "No signs of malware were found." : "No reasons were recorded.";
+        const head = doc.createElement("div");
+        head.className = `verd ${verdict.kind}`;
+        head.append(icon(doc, verdict.shape, 24), text(doc, "b", verdict.word, "word"), text(doc, "span", String(result.score), "s"));
+        const why = doc.createElement("ul");
+        why.className = "why-l";
+        why.append(...(reasons.length > 0 ? reasons : [none]).map(reason => text(doc, "li", reason)));
+        const facts = doc.createElement("dl");
+        facts.className = "det";
+        facts.append(text(doc, "dt", "Path"), text(doc, "dd", state.filePath || result.file_name || "", "path"),
+            text(doc, "dt", "SHA-256"), text(doc, "dd", result.sha256 || "", "sha num"));
+        els.detail.replaceChildren(head, text(doc, "p", result.verdict === "Clean" ? "What was found" : "Why it was flagged", "why-title"),
+            why, facts, button(doc, "lnk", { "data-action": "pick-file" }, false, "Check another file\u2026"));
+    }
+
+    root.ScanScreen = { drawToolbar, drawSidebar, drawSentence, drawResults, drawDetail, icon, text, button };
 })(window);
