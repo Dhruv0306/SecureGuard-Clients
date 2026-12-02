@@ -12,6 +12,7 @@
         folder: [["path", { d: "M3.5 7.5h6l2 2.5h9v9h-17z" }]],
         play: [["path", { d: "M8 5.5v13l10-6.5z" }]],
         stop: [["rect", { x: "7", y: "7", width: "10", height: "10", rx: "1.5" }]],
+        warn: [["path", { d: "M12 4.5l8.5 15h-17z" }], ["path", { d: "M12 10v4.5M12 17.2v.1" }]],
         plus: [["path", { d: "M12 5v14M5 12h14" }]],
         x: [["path", { d: "M7 7l10 10M17 7L7 17" }]],
         file: [["path", { d: "M7 3.5h6.5L18 8v12.5H7z" }], ["path", { d: "M13.5 3.5V8H18" }]],
@@ -151,5 +152,23 @@
         els.side.replaceChildren(...(state.mode === "custom" ? custom(doc, state, busy) : quickOrFull(doc, state, busy)));
     }
 
-    root.ScanScreen = { drawToolbar, drawSidebar, icon, text, button };
+    // The headline and the lines under it from the sentence for the phase the
+    // screen is in, the stopped-early band, and the progress bar (shown only while
+    // a scan runs; the sentence already says how far it is, so the bar is hidden
+    // from screen readers).
+    function drawSentence(doc, els, state, now) {
+        const sentence = root.ViewModel.summarySentence(root.ScanState.summaryInput(state, now));
+        els.headline.textContent = sentence.headline;
+        els.lines.replaceChildren(...sentence.lines.map(line => text(doc, "p", line, "sub")));
+        if (sentence.banner) {
+            els.banner.replaceChildren(icon(doc, "warn", 20), text(doc, "span", sentence.banner));
+        } else {
+            els.banner.replaceChildren();
+        }
+        els.banner.classList.toggle("hidden", !sentence.banner);
+        els.progress.setAttribute("aria-hidden", "true");
+        els.progress.classList.toggle("hidden", !running(state));
+    }
+
+    root.ScanScreen = { drawToolbar, drawSidebar, drawSentence, icon, text, button };
 })(window);

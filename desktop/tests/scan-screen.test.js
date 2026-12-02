@@ -39,7 +39,13 @@ function page() {
         b.setAttribute("data-mode", m);
         mode.append(b);
     }
-    const els = { mode, targets: make("div", "sc-targets"), go: make("button", "sc-go"), side: make("div", "sc-side") };
+    const els = {
+        mode, targets: make("div", "sc-targets"), go: make("button", "sc-go"), side: make("div", "sc-side"),
+        headline: make("h1", "sc-headline"), lines: make("div", "sc-lines"), banner: make("div", "sc-banner"),
+        progress: make("div", "sc-progress"), chips: make("div", "sc-chips"), list: make("ul", "sc-list"), detail: make("div", "sc-detail"),
+    };
+    els.banner.className = "hidden";
+    els.progress.className = "hidden";
     return { doc, els };
 }
 const modeButtons = els => els.mode.querySelectorAll("[data-mode]");
@@ -227,4 +233,89 @@ test("a place or folder name with markup in it is shown as text, and drawing aga
     assert.deepEqual(names(els.side), ["<i>y</i> & co"]);
     assert.equal(els.side.querySelectorAll("i").length, 0);
     assert.equal(els.side.querySelectorAll(".side-title").length, 1);
+});
+
+// --- the sentence, the band and the progress bar ---
+
+const NOW = new Date(2026, 10, 28);
+const WHEN = new Date(2026, 10, 11, 18, 2).getTime() / 1000;
+const finding = (path, verdict, score, name = path.split("\\").pop()) => ({
+    path, result: { file_name: name, sha256: "ab", verdict, score, contributions: [{ reason: "HIGH_ENTROPY_EXECUTABLE", points: 30 }] },
+});
+const report = (findings, over = {}) => ({
+    findings, scanned: 14209, clean: 14209 - findings.length, suspicious: findings.filter(f => f.result.verdict === "Suspicious").length,
+    malicious: findings.filter(f => f.result.verdict === "Malicious").length, elapsed_ms: 38250, stop_reason: "completed",
+    skipped_excluded: 200, skipped_too_large: 5, skipped_links_or_special: 3, unreadable_files: 2, unreadable_dirs: 1, ...over,
+});
+const ready = () => S.withStatus(loaded(), { total: 48731, last_checked_at: WHEN });
+const lineTexts = els => els.lines.children.map(c => c.textContent);
+
+test("idle: the headline and one line say what a scan checks and when signatures were checked", () => {
+    const { doc, els } = page();
+    Screen.drawSentence(doc, els, ready(), NOW);
+    assert.equal(els.headline.textContent, "Ready to scan.");
+    assert.deepEqual(lineTexts(els), ["Quick scan checks 3 folders. Signatures last checked 11 Nov, 18:02."]);
+    assert.ok(els.banner.classList.contains("hidden"));
+    assert.ok(els.progress.classList.contains("hidden"));
+});
+
+test("each line is its own paragraph, and drawing again replaces them", () => {
+    const { doc, els } = page();
+    const done = S.finish(S.startScan(ready()), report([finding("C:\\Users\\Meera\\Downloads\\a.exe", "Malicious", 92), finding("C:\\Users\\Meera\\Desktop\\b.zip", "Suspicious", 41)]));
+    Screen.drawSentence(doc, els, done, NOW);
+    Screen.drawSentence(doc, els, done, NOW);
+    assert.equal(els.headline.textContent, "One file needs your attention.");
+    assert.deepEqual(lineTexts(els), [
+        "1 likely malicious, 1 worth a look.",
+        "Quick scan finished in 38.2 s. 14,209 files checked, 211 skipped. Nothing was changed or deleted.",
+    ]);
+    assert.ok(els.lines.children.every(c => c.tagName === "p"));
+});
+
+test("scanning: the progress bar shows and the line names the folder being read", () => {
+    const { doc, els } = page();
+    const s = S.progress(S.startScan(ready()), { scanned: 4210, findings: 2, current_dir: "C:\\Users\\Meera\\Downloads", new_findings: [] });
+    Screen.drawSentence(doc, els, s, NOW);
+    assert.equal(els.headline.textContent, "Checking your files.");
+    assert.deepEqual(lineTexts(els), ["Scanned 4,210 files, 2 flagged in \u2026\\Downloads"]);
+    assert.equal(els.progress.classList.contains("hidden"), false);
+    assert.equal(els.progress.getAttribute("aria-hidden"), "true");
+    Screen.drawSentence(doc, els, S.finish(s, report([])), NOW);
+    assert.ok(els.progress.classList.contains("hidden"));
+});
+
+test("stopped early: the headline starts So far and the band gives the reason with the files checked", () => {
+    const { doc, els } = page();
+    const stopped = S.finish(S.startScan(ready()), report([finding("C:\\Users\\Meera\\Downloads\\a.exe", "Malicious", 92)], { stop_reason: "cancelled", scanned: 8317 }));
+    Screen.drawSentence(doc, els, stopped, NOW);
+    assert.equal(els.headline.textContent, "So far, one file needs your attention.");
+    assert.equal(els.banner.classList.contains("hidden"), false);
+    assert.equal(els.banner.textContent, "Scan cancelled. Showing what was found so far. 8,317 files checked.");
+    assert.ok(els.banner.querySelector("svg"));
+    Screen.drawSentence(doc, els, ready(), NOW);
+    assert.ok(els.banner.classList.contains("hidden"));
+    assert.equal(els.banner.textContent, "");
+});
+
+test("a clean scan, one file, and a failure each get their sentence", () => {
+    const { doc, els } = page();
+    Screen.drawSentence(doc, els, S.finish(S.startScan(ready()), report([], { elapsed_ms: 41000 })), NOW);
+    assert.equal(els.headline.textContent, "Nothing looks wrong.");
+    assert.deepEqual(lineTexts(els), ["Quick scan finished in 41.0 s. 14,209 files checked, 211 skipped."]);
+    Screen.drawSentence(doc, els, S.showFile(ready(), { file_name: "invoice.pdf.exe", verdict: "Malicious", score: 92 }, "C:\\x\\invoice.pdf.exe"), NOW);
+    assert.equal(els.headline.textContent, "This file is likely malicious.");
+    assert.deepEqual(lineTexts(els), ["invoice.pdf.exe. Score 92."]);
+    Screen.drawSentence(doc, els, S.fail(ready(), "A scan is already running."), NOW);
+    assert.equal(els.headline.textContent, "The scan could not start.");
+    assert.deepEqual(lineTexts(els), ["A scan is already running."]);
+});
+
+test("a file name or error text with markup in it is shown as text", () => {
+    const { doc, els } = page();
+    Screen.drawSentence(doc, els, S.showFile(ready(), { file_name: "<b>x</b>.exe", verdict: "Clean", score: 1 }, ""), NOW);
+    assert.equal(els.lines.textContent, "<b>x</b>.exe. Score 1.");
+    assert.equal(els.lines.querySelectorAll("b").length, 0);
+    Screen.drawSentence(doc, els, S.fail(ready(), "<script>alert(1)</script>"), NOW);
+    assert.equal(els.lines.textContent, "<script>alert(1)</script>");
+    assert.equal(els.lines.querySelectorAll("script").length, 0);
 });
