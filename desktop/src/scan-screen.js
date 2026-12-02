@@ -12,6 +12,10 @@
         folder: [["path", { d: "M3.5 7.5h6l2 2.5h9v9h-17z" }]],
         play: [["path", { d: "M8 5.5v13l10-6.5z" }]],
         stop: [["rect", { x: "7", y: "7", width: "10", height: "10", rx: "1.5" }]],
+        plus: [["path", { d: "M12 5v14M5 12h14" }]],
+        x: [["path", { d: "M7 7l10 10M17 7L7 17" }]],
+        file: [["path", { d: "M7 3.5h6.5L18 8v12.5H7z" }], ["path", { d: "M13.5 3.5V8H18" }]],
+        drive: [["rect", { x: "3.5", y: "8", width: "17", height: "8", rx: "2" }], ["path", { d: "M7 12h.01M10 12h.01" }]],
     };
 
     function icon(doc, name, size) {
@@ -71,5 +75,81 @@
         }
     }
 
-    root.ScanScreen = { drawToolbar, icon, text };
+    function checkbox(doc, attrs, checked, disabled) {
+        const input = doc.createElement("input");
+        input.setAttribute("type", "checkbox");
+        for (const [key, value] of Object.entries(attrs)) input.setAttribute(key, value);
+        input.checked = checked;
+        input.disabled = disabled;
+        return input;
+    }
+
+    function button(doc, className, attrs, disabled, ...content) {
+        const el = doc.createElement("button");
+        el.setAttribute("type", "button");
+        el.className = className;
+        for (const [key, value] of Object.entries(attrs)) el.setAttribute(key, value);
+        el.disabled = disabled;
+        el.append(...content);
+        return el;
+    }
+
+    // Quick: the places with checkboxes. Full: the same and the drives, read only.
+    function quickOrFull(doc, state, busy) {
+        const full = state.mode === "full";
+        const places = full ? state.places.full : state.places.quick;
+        const parts = [text(doc, "h2", full ? "Full scan checks" : "Quick scan checks", "side-title")];
+        if (places.length === 0) {
+            parts.push(text(doc, "p", "No folders to check.", "hint"));
+        }
+        for (const place of places) {
+            const row = doc.createElement(full ? "div" : "label");
+            row.className = full ? "ro" : "pl";
+            row.setAttribute("title", place.path);
+            row.append(icon(doc, full && place.label.endsWith(":") ? "drive" : "folder", 18), text(doc, "span", place.label, "n"));
+            if (!full) {
+                row.append(checkbox(doc, { "data-path": place.path, class: "cb" }, state.checked.includes(place.path), busy));
+            }
+            parts.push(row);
+        }
+        if (full) {
+            parts.push(text(doc, "p", "Read only. Use Custom to choose your own folders.", "hint"));
+        }
+        return parts;
+    }
+
+    // Custom: the chosen folders with a remove button, then add, subfolders and file.
+    function custom(doc, state, busy) {
+        const short = root.ViewModel.shortFolder;
+        const parts = [text(doc, "h2", "Custom scan checks", "side-title")];
+        if (state.folders.length === 0) {
+            parts.push(text(doc, "p", "No folders yet.", "hint"));
+        }
+        for (const folder of state.folders) {
+            const row = doc.createElement("div");
+            row.className = "pl";
+            row.setAttribute("title", folder);
+            row.append(icon(doc, "folder", 18), text(doc, "span", short(folder), "n"),
+                button(doc, "rm", { "data-remove": folder, "aria-label": `Remove ${short(folder)}` }, busy, icon(doc, "x", 16)));
+            parts.push(row);
+        }
+        const option = doc.createElement("label");
+        option.className = "opt";
+        option.append(checkbox(doc, { "data-action": "recursive", class: "cb" }, state.recursive, busy), text(doc, "span", "Include subfolders"));
+        parts.push(
+            button(doc, "pl add", { "data-action": "add-folder" }, busy, icon(doc, "plus", 18), "Add a folder…"),
+            option,
+            button(doc, "lnk", { "data-action": "pick-file" }, busy, icon(doc, "file", 18), "Check one file…")
+        );
+        return parts;
+    }
+
+    // The block above the navigation: what a scan of the chosen kind covers.
+    function drawSidebar(doc, els, state) {
+        const busy = running(state);
+        els.side.classList.toggle("locked", busy);
+        els.side.replaceChildren(...(state.mode === "custom" ? custom(doc, state, busy) : quickOrFull(doc, state, busy)));
+    }
+
+    root.ScanScreen = { drawToolbar, drawSidebar, icon, text, button };
 })(window);

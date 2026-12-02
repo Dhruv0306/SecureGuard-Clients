@@ -135,3 +135,96 @@ test("drawing again replaces what was drawn instead of adding to it", () => {
     assert.equal(els.targets.querySelectorAll("svg").length, 1);
     assert.equal(els.go.querySelectorAll("svg").length, 1);
 });
+
+// --- the sidebar ---
+
+const rows = el => el.querySelectorAll(".pl");
+const names = el => el.querySelectorAll(".n").map(n => n.textContent);
+
+test("Quick lists every place with a checkbox that follows the ticks", () => {
+    const { doc, els } = page();
+    Screen.drawSidebar(doc, els, S.togglePlace(loaded(), QUICK[1].path));
+    assert.equal(els.side.querySelector(".side-title").textContent, "Quick scan checks");
+    assert.deepEqual(names(els.side), ["Downloads", "Desktop", "Documents"]);
+    const boxes = els.side.querySelectorAll('[type="checkbox"]');
+    assert.deepEqual(boxes.map(b => b.getAttribute("data-path")), QUICK.map(p => p.path));
+    assert.deepEqual(boxes.map(b => b.checked), [true, false, true]);
+    assert.ok(boxes.every(b => b.disabled === false));
+    assert.equal(rows(els.side)[0].getAttribute("title"), QUICK[0].path);
+});
+
+test("Quick shows no Add a folder or subfolder controls, since Quick always looks inside", () => {
+    const { doc, els } = page();
+    Screen.drawSidebar(doc, els, loaded());
+    assert.equal(els.side.querySelectorAll("[data-action]").length, 0);
+    assert.equal(els.side.textContent.includes("Include subfolders"), false);
+});
+
+test("Full lists everything it covers, read only, with a drive icon for drives", () => {
+    const { doc, els } = page();
+    Screen.drawSidebar(doc, els, S.setMode(loaded(), "full"));
+    assert.equal(els.side.querySelector(".side-title").textContent, "Full scan checks");
+    assert.deepEqual(names(els.side), ["Downloads", "Desktop", "Documents", "C:", "D:"]);
+    assert.equal(els.side.querySelectorAll("input").length, 0);
+    assert.equal(els.side.querySelectorAll("button").length, 0);
+    assert.match(els.side.querySelector(".hint").textContent, /Read only\. Use Custom to choose your own folders\./);
+    const drive = els.side.querySelectorAll(".ro")[3].querySelector("svg");
+    const folder = els.side.querySelectorAll(".ro")[0].querySelector("svg");
+    assert.notEqual(drive.children[0].tagName + drive.children.length, folder.children[0].tagName + folder.children.length);
+});
+
+test("Custom with no folders says so and still offers to add one and to check a file", () => {
+    const { doc, els } = page();
+    Screen.drawSidebar(doc, els, S.setMode(loaded(), "custom"));
+    assert.equal(els.side.querySelector(".side-title").textContent, "Custom scan checks");
+    assert.equal(els.side.querySelector(".hint").textContent, "No folders yet.");
+    const actions = els.side.querySelectorAll("[data-action]").map(e => e.getAttribute("data-action"));
+    assert.deepEqual(actions, ["add-folder", "recursive", "pick-file"]);
+    assert.equal(els.side.querySelector('[data-action="add-folder"]').textContent, "Add a folder\u2026");
+    assert.equal(els.side.querySelector('[data-action="pick-file"]').textContent, "Check one file\u2026");
+});
+
+test("Custom lists the folders short, each with a remove button that names its folder", () => {
+    const { doc, els } = page();
+    let s = S.setMode(loaded(), "custom");
+    s = S.addFolder(S.addFolder(s, "C:\\Users\\Meera\\Pictures"), "D:\\Work");
+    Screen.drawSidebar(doc, els, s);
+    assert.deepEqual(names(els.side), ["\u2026\\Meera\\Pictures", "D:\\Work"]);
+    assert.equal(els.side.querySelector(".hint"), null);
+    const remove = els.side.querySelectorAll("[data-remove]");
+    assert.deepEqual(remove.map(b => b.getAttribute("data-remove")), ["C:\\Users\\Meera\\Pictures", "D:\\Work"]);
+    assert.deepEqual(remove.map(b => b.getAttribute("aria-label")), ["Remove \u2026\\Meera\\Pictures", "Remove D:\\Work"]);
+    assert.equal(rows(els.side)[0].getAttribute("title"), "C:\\Users\\Meera\\Pictures");
+});
+
+test("the subfolder box follows the flag", () => {
+    const { doc, els } = page();
+    const custom = S.setMode(loaded(), "custom");
+    Screen.drawSidebar(doc, els, custom);
+    assert.equal(els.side.querySelector('[data-action="recursive"]').checked, true);
+    Screen.drawSidebar(doc, els, S.setRecursive(custom, false));
+    assert.equal(els.side.querySelector('[data-action="recursive"]').checked, false);
+});
+
+test("while a scan runs every control in the sidebar is off", () => {
+    const { doc, els } = page();
+    Screen.drawSidebar(doc, els, S.startScan(loaded()));
+    assert.ok(els.side.classList.contains("locked"));
+    assert.ok(els.side.querySelectorAll("input").every(i => i.disabled === true));
+    let s = S.addFolder(S.setMode(loaded(), "custom"), "D:\\Work");
+    Screen.drawSidebar(doc, els, S.startScan(s));
+    assert.ok(els.side.querySelectorAll("button").every(b => b.disabled === true));
+    assert.ok(els.side.querySelectorAll("input").every(i => i.disabled === true));
+    Screen.drawSidebar(doc, els, loaded());
+    assert.equal(els.side.classList.contains("locked"), false);
+});
+
+test("a place or folder name with markup in it is shown as text, and drawing again replaces the block", () => {
+    const { doc, els } = page();
+    const places = { quick: [{ path: "C:\\x\\<i>y</i>", label: "<i>y</i> & co" }], full: [] };
+    Screen.drawSidebar(doc, els, S.withPlaces(S.initial(), places));
+    Screen.drawSidebar(doc, els, S.withPlaces(S.initial(), places));
+    assert.deepEqual(names(els.side), ["<i>y</i> & co"]);
+    assert.equal(els.side.querySelectorAll("i").length, 0);
+    assert.equal(els.side.querySelectorAll(".side-title").length, 1);
+});
