@@ -319,3 +319,113 @@ test("a file name or error text with markup in it is shown as text", () => {
     assert.equal(els.lines.textContent, "<script>alert(1)</script>");
     assert.equal(els.lines.querySelectorAll("script").length, 0);
 });
+
+// --- the chips and the result rows ---
+
+const DOWN = "C:\\Users\\Meera\\Downloads\\";
+const found = [
+    finding(DOWN + "a.exe", "Malicious", 92),
+    finding("C:\\Users\\Meera\\Desktop\\b.zip", "Suspicious", 41),
+    finding(DOWN + "c.dll", "Suspicious", 50),
+];
+const withResults = () => S.finish(S.startScan(ready()), report(found));
+const chipTexts = els => els.chips.querySelectorAll("[data-chip]").map(c => c.textContent);
+const rowItems = els => els.list.querySelectorAll(".row");
+
+test("no chips and no rows before there is a result", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, ready());
+    assert.ok(els.chips.classList.contains("hidden"));
+    assert.equal(els.chips.children.length, 0);
+    assert.equal(els.list.children.length, 0);
+    Screen.drawResults(doc, els, S.finish(S.startScan(ready()), report([])));
+    assert.ok(els.chips.classList.contains("hidden"), "a clean scan has no chips");
+});
+
+test("chips: All first, then the places that have findings, biggest first, with their counts", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, withResults());
+    assert.equal(els.chips.classList.contains("hidden"), false);
+    assert.deepEqual(chipTexts(els), ["All 3", "Downloads 2", "Desktop 1"]);
+    const chips = els.chips.querySelectorAll("[data-chip]");
+    assert.deepEqual(chips.map(c => c.getAttribute("data-chip")), ["all", QUICK[0].path, QUICK[1].path]);
+    assert.ok(chips.every(c => c.tagName === "button" && c.getAttribute("type") === "button"));
+});
+
+test("the chip of the current filter is the pressed one", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, withResults());
+    const pressed = () => els.chips.querySelectorAll("[data-chip]").filter(c => c.getAttribute("aria-pressed") === "true").map(c => c.textContent);
+    assert.deepEqual(pressed(), ["All 3"]);
+    Screen.drawResults(doc, els, S.setFilter(withResults(), QUICK[1].path));
+    assert.deepEqual(pressed(), ["Desktop 1"]);
+    assert.ok(els.chips.querySelector(".on").textContent === "Desktop 1");
+});
+
+test("rows: malicious first then suspicious by score, each with name, reason, place and score", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, withResults());
+    assert.deepEqual(rowItems(els).map(r => r.querySelector(".name").textContent), ["a.exe", "c.dll", "b.zip"]);
+    const first = rowItems(els)[0];
+    assert.equal(first.querySelector(".reason").textContent, "Executable looks packed or encrypted");
+    assert.equal(first.querySelector(".place").textContent, "Downloads");
+    assert.equal(first.querySelector(".score").textContent, "92");
+});
+
+test("a verdict is shown by shape, colour class and a word for screen readers, never by colour alone", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, withResults());
+    const [bad, sus] = rowItems(els);
+    assert.ok(bad.classList.contains("bad") && sus.classList.contains("sus"));
+    assert.equal(bad.querySelector(".sr").textContent, "Likely malicious");
+    assert.equal(sus.querySelector(".sr").textContent, "Worth a look");
+    const shape = row => row.querySelector("svg").children.map(c => c.getAttribute("d")).join("|");
+    assert.notEqual(shape(bad), shape(sus));
+    assert.equal(bad.querySelector("svg").getAttribute("aria-hidden"), "true");
+});
+
+test("a row is closed until opened: its head says so, and the open row shows every reason, the path and the SHA-256", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, withResults());
+    const head = row => row.querySelector(".row-head");
+    assert.ok(rowItems(els).every(r => head(r).getAttribute("aria-expanded") === "false"));
+    assert.equal(els.list.querySelectorAll(".open").length, 0);
+    assert.equal(head(rowItems(els)[0]).getAttribute("data-row"), DOWN + "a.exe");
+    Screen.drawResults(doc, els, S.toggleRow(withResults(), DOWN + "a.exe"));
+    const open = rowItems(els)[0];
+    assert.equal(head(open).getAttribute("aria-expanded"), "true");
+    assert.deepEqual(open.querySelector(".open").querySelectorAll("li").map(li => li.textContent), ["Executable looks packed or encrypted"]);
+    assert.match(open.querySelector(".open").textContent, /Why/);
+    assert.match(open.querySelector(".open").textContent, /C:\\Users\\Meera\\Downloads\\a\.exe/);
+    assert.match(open.querySelector(".open").textContent, /SHA-256ab/);
+    assert.equal(rowItems(els).filter(r => r.querySelector(".open")).length, 1);
+});
+
+test("the filter shows only the findings of the chosen place", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, S.setFilter(withResults(), QUICK[0].path));
+    assert.deepEqual(rowItems(els).map(r => r.querySelector(".name").textContent), ["a.exe", "c.dll"]);
+});
+
+test("while a scan runs the list is headed Found so far and holds what has been found", () => {
+    const { doc, els } = page();
+    const s = S.progress(S.startScan(ready()), { scanned: 5, findings: 1, current_dir: "C:\\x", new_findings: [found[1]] });
+    Screen.drawResults(doc, els, s);
+    assert.equal(els.list.querySelector(".lead").textContent, "Found so far");
+    assert.equal(els.list.getAttribute("aria-label"), "Found so far");
+    assert.deepEqual(rowItems(els).map(r => r.querySelector(".name").textContent), ["b.zip"]);
+    Screen.drawResults(doc, els, withResults());
+    assert.equal(els.list.querySelector(".lead"), null);
+    assert.equal(els.list.getAttribute("aria-label"), "Results");
+});
+
+test("a file name or reason with markup in it is shown as text, and drawing again replaces the rows", () => {
+    const { doc, els } = page();
+    const bad = [finding("C:\\Users\\Meera\\Downloads\\x", "Malicious", 90, "<img src=x onerror=alert(1)>.exe")];
+    const s = S.finish(S.startScan(ready()), report(bad));
+    Screen.drawResults(doc, els, s);
+    Screen.drawResults(doc, els, s);
+    assert.equal(rowItems(els).length, 1);
+    assert.equal(rowItems(els)[0].querySelector(".name").textContent, "<img src=x onerror=alert(1)>.exe");
+    assert.equal(els.list.querySelectorAll("img").length, 0);
+});

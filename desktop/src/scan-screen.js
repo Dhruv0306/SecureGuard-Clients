@@ -13,6 +13,7 @@
         play: [["path", { d: "M8 5.5v13l10-6.5z" }]],
         stop: [["rect", { x: "7", y: "7", width: "10", height: "10", rx: "1.5" }]],
         warn: [["path", { d: "M12 4.5l8.5 15h-17z" }], ["path", { d: "M12 10v4.5M12 17.2v.1" }]],
+        bad: [["path", { d: "M8.5 3.5h7l5 5v7l-5 5h-7l-5-5v-7z" }], ["path", { d: "M9 9l6 6M15 9l-6 6" }]],
         plus: [["path", { d: "M12 5v14M5 12h14" }]],
         x: [["path", { d: "M7 7l10 10M17 7L7 17" }]],
         file: [["path", { d: "M7 3.5h6.5L18 8v12.5H7z" }], ["path", { d: "M13.5 3.5V8H18" }]],
@@ -170,5 +171,63 @@
         els.progress.classList.toggle("hidden", !running(state));
     }
 
-    root.ScanScreen = { drawToolbar, drawSidebar, drawSentence, icon, text, button };
+    const WORD = { bad: "Likely malicious", sus: "Worth a look" };
+
+    // The filter chips: All, then each place that has findings. Hidden when
+    // there is nothing found, so a clean scan has none.
+    function drawChips(doc, els, state) {
+        const chips = root.ScanState.chips(state);
+        const any = chips[0].count > 0;
+        els.chips.classList.toggle("hidden", !any);
+        els.chips.replaceChildren(...(any ? chips.map(chip => {
+            const pressed = chip.key === state.filter;
+            return button(doc, pressed ? "chip on" : "chip", { "data-chip": chip.key, "aria-pressed": pressed }, false,
+                `${chip.label} ${root.ScanView.formatCount(chip.count)}`);
+        }) : []));
+    }
+
+    // Every reason in plain words, the full path and the SHA-256.
+    function details(doc, model) {
+        const panel = doc.createElement("div");
+        panel.className = "open";
+        const why = doc.createElement("ul");
+        why.append(...model.reasons.map(reason => text(doc, "li", reason)));
+        panel.append(text(doc, "p", "Why", "k"), why, text(doc, "p", "Path", "k"), text(doc, "p", model.path, "v"),
+            text(doc, "p", "SHA-256", "k"), text(doc, "p", model.sha256, "v num"));
+        return panel;
+    }
+
+    function resultRow(doc, model) {
+        const item = doc.createElement("li");
+        item.className = model.open ? `row ${model.verdict} open-row` : `row ${model.verdict}`;
+        const head = button(doc, "row-head", { "data-row": model.key, "aria-expanded": model.open }, false,
+            icon(doc, model.verdict === "bad" ? "bad" : "warn", 20), text(doc, "span", WORD[model.verdict], "sr"));
+        const main = doc.createElement("div");
+        main.className = "main";
+        main.append(text(doc, "b", model.name, "name"));
+        if (model.firstReason) main.append(text(doc, "small", model.firstReason, "reason"));
+        head.append(main);
+        if (model.place) head.append(text(doc, "span", model.place, "place"));
+        head.append(text(doc, "span", String(model.score), "score"));
+        item.append(head);
+        if (model.open) item.append(details(doc, model));
+        return item;
+    }
+
+    // The result list: during a scan what has been found so far, afterwards the
+    // filtered findings. A row opens in place to show its details.
+    function drawList(doc, els, state) {
+        const busy = running(state);
+        els.list.setAttribute("aria-label", busy ? "Found so far" : "Results");
+        const lead = busy ? [text(doc, "li", "Found so far", "lead")] : [];
+        lead.forEach(item => item.setAttribute("aria-hidden", "true"));
+        els.list.replaceChildren(...lead, ...root.ScanState.rows(state).map(model => resultRow(doc, model)));
+    }
+
+    function drawResults(doc, els, state) {
+        drawChips(doc, els, state);
+        drawList(doc, els, state);
+    }
+
+    root.ScanScreen = { drawToolbar, drawSidebar, drawSentence, drawResults, icon, text, button };
 })(window);
