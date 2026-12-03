@@ -30,7 +30,7 @@ dotenvy = "0.15"
 # Drive enumeration for the system scan (GetLogicalDrives, GetDriveTypeW). Already
 # in the dependency tree through other crates.
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
     "Win32_Foundation",
     "Win32_Storage_FileSystem",
     # helper_launch: ShellExecuteExW with the "runas" verb. The struct holds an
