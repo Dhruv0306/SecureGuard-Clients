@@ -14,6 +14,8 @@ for (const file of ["scan-view.js", "view-model.js", "scan-state.js", "scan-scre
     vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
 }
 const Controller = context.ScanController;
+// Objects made inside the vm have another realm's prototype; compare plain copies.
+const plain = value => JSON.parse(JSON.stringify(value));
 
 const NOW = new Date(2026, 10, 28);
 const WHEN = new Date(2026, 10, 11, 18, 2).getTime() / 1000;
@@ -113,4 +115,155 @@ test("something else being busy turns Scan off, and not busy turns it back on", 
     api.setBusy(false);
     assert.equal(els.go.disabled, false);
     assert.equal(api.isScanning(), false);
+});
+
+// --- running a scan ---
+
+const f = (path, verdict, score) => ({
+    path, result: { file_name: path.split("\\").pop(), sha256: "ab", verdict, score, contributions: [{ reason: "HIGH_ENTROPY_EXECUTABLE", points: 30 }] },
+});
+const A = f("C:\\Users\\Meera\\Downloads\\a.exe", "Malicious", 92);
+const B = f("C:\\Users\\Meera\\Desktop\\b.zip", "Suspicious", 41);
+const report = (findings, over = {}) => ({
+    findings, scanned: 14209, clean: 14209 - findings.length, suspicious: findings.filter(x => x.result.verdict === "Suspicious").length,
+    malicious: findings.filter(x => x.result.verdict === "Malicious").length, elapsed_ms: 38250, stop_reason: "completed",
+    skipped_excluded: 0, skipped_too_large: 0, skipped_links_or_special: 0, unreadable_files: 0, unreadable_dirs: 0, ...over,
+});
+// A scan that ends when the test says so.
+function slowScan() {
+    const scan = { end: null };
+    scan.command = () => new Promise(resolve => { scan.end = resolve; });
+    return scan;
+}
+const progressOf = (open, payload) => open.listeners["scan-progress"].forEach(fn => fn({ payload }));
+const names = els => els.list.querySelectorAll(".name").map(n => n.textContent);
+
+test("a Quick scan with every place ticked runs the quick command, shows progress, then the result", async () => {
+    const scan = slowScan();
+    const changes = [];
+    let refreshed = 0;
+    const o = await open({ scan_quick_cmd: scan.command }, { onScanChange: v => changes.push(v), refreshHistory: async () => { refreshed += 1; } });
+    o.els.go.click();
+    await tick();
+    assert.deepEqual(plain(o.calls.filter(c => c[0] === "scan_quick_cmd")), [["scan_quick_cmd", {}]]);
+    assert.equal(o.els.headline.textContent, "Checking your files.");
+    assert.equal(o.els.go.textContent, "Cancel");
+    assert.equal(o.api.isScanning(), true);
+    assert.equal(o.els.progress.classList.contains("hidden"), false);
+
+    progressOf(o, { scanned: 4210, findings: 1, current_dir: "C:\\Users\\Meera\\Downloads", new_findings: [A] });
+    assert.deepEqual(lines(o.els), ["Scanned 4,210 files, 1 flagged in \u2026\\Downloads"]);
+    assert.deepEqual(names(o.els), ["a.exe"]);
+
+    scan.end(report([A, B]));
+    await tick();
+    assert.equal(o.els.headline.textContent, "One file needs your attention.");
+    assert.equal(o.els.go.textContent, "Scan");
+    assert.equal(o.api.isScanning(), false);
+    assert.deepEqual(names(o.els), ["a.exe", "b.zip"]);
+    assert.equal(o.els.chips.querySelectorAll("[data-chip]").length, 3);
+    assert.equal(refreshed, 1);
+    assert.deepEqual(changes, [true, false]);
+});
+
+test("a Quick scan with some places unticked scans only those, as a selected scan", async () => {
+    const o = await open({ scan_selected_cmd: report([]) });
+    checkboxes(o.els)[1].dispatch("change");
+    o.els.go.click();
+    await tick();
+    assert.deepEqual(plain(o.calls.filter(c => c[0] === "scan_selected_cmd")), [[
+        "scan_selected_cmd", { paths: [QUICK[0].path, QUICK[2].path], preset: "quick", recursive: true }]]);
+    assert.equal(o.els.headline.textContent, "Nothing looks wrong.");
+});
+
+test("Full asks first with the existing wording, does nothing when declined, and runs when accepted", async () => {
+    const asked = [];
+    let answer = false;
+    const o = await open({ scan_full_cmd: report([]) }, { dialog: { open: async () => null, confirm: async (...a) => { asked.push(a); return answer; } } });
+    modeButton(o.els, "full").click();
+    o.els.go.click();
+    await tick();
+    assert.deepEqual(plain(asked), [["A full scan checks every drive and can take a long time. You can cancel at any time. Start?", { title: "Full scan", kind: "warning" }]]);
+    assert.equal(o.calls.filter(c => c[0] === "scan_full_cmd").length, 0);
+    assert.equal(o.els.headline.textContent, "Ready to scan.");
+    answer = true;
+    o.els.go.click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_full_cmd").length, 1);
+    assert.equal(o.els.headline.textContent, "Nothing looks wrong.");
+});
+
+test("a scan that fails shows the error as the sentence and leaves Scan ready, without refreshing history", async () => {
+    let refreshed = 0;
+    const o = await open({ scan_quick_cmd: () => { throw "A scan is already running."; } }, { refreshHistory: async () => { refreshed += 1; } });
+    o.els.go.click();
+    await tick();
+    assert.equal(o.els.headline.textContent, "The scan could not start.");
+    assert.deepEqual(lines(o.els), ["A scan is already running."]);
+    assert.equal(o.els.go.textContent, "Scan");
+    assert.equal(o.els.go.disabled, false);
+    assert.equal(refreshed, 0);
+});
+
+test("cancelling asks the backend once, shows Cancelling, and the scan then ends as stopped early", async () => {
+    const scan = slowScan();
+    const o = await open({ scan_quick_cmd: scan.command, cancel_scan_cmd: true });
+    o.els.go.click();
+    await tick();
+    o.els.go.click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "cancel_scan_cmd").length, 1);
+    assert.equal(o.els.go.textContent, "Cancelling\u2026");
+    assert.equal(o.els.go.disabled, true);
+    o.els.go.click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "cancel_scan_cmd").length, 1, "a second click does nothing");
+    scan.end(report([A], { stop_reason: "cancelled", scanned: 8317 }));
+    await tick();
+    assert.equal(o.els.headline.textContent, "So far, one file needs your attention.");
+    assert.equal(o.els.banner.textContent, "Scan cancelled. Showing what was found so far. 8,317 files checked.");
+    assert.equal(o.els.go.textContent, "Scan");
+});
+
+test("a failing cancel request is logged and does not break the screen", async () => {
+    const scan = slowScan();
+    const logged = [];
+    const o = await open({ scan_quick_cmd: scan.command, cancel_scan_cmd: () => { throw "no"; } }, { log: (...a) => logged.push(a) });
+    o.els.go.click();
+    await tick();
+    o.els.go.click();
+    await tick();
+    assert.equal(logged.length, 1);
+    scan.end(report([]));
+    await tick();
+    assert.equal(o.els.headline.textContent, "Nothing looks wrong.");
+});
+
+test("Scan does nothing when nothing is selected or when something else is busy", async () => {
+    const o = await open({ scan_quick_cmd: report([]) });
+    o.api.setBusy(true);
+    o.els.go.click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_quick_cmd").length, 0);
+    o.api.setBusy(false);
+    for (const p of QUICK) checkboxes(o.els).find(b => b.getAttribute("data-path") === p.path).dispatch("change");
+    o.els.go.click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_quick_cmd").length, 0);
+});
+
+test("a failure to refresh the history after a scan is logged and the result stays", async () => {
+    const logged = [];
+    const o = await open({ scan_quick_cmd: report([A]) }, { refreshHistory: async () => { throw "db"; }, log: (...a) => logged.push(a) });
+    o.els.go.click();
+    await tick();
+    assert.equal(o.els.headline.textContent, "One file needs your attention.");
+    assert.equal(logged.length, 1);
+});
+
+test("progress that arrives when no scan runs is ignored", async () => {
+    const o = await open();
+    progressOf(o, { scanned: 9, findings: 1, current_dir: "C:\\x", new_findings: [A] });
+    assert.equal(o.els.headline.textContent, "Ready to scan.");
+    assert.equal(o.els.list.children.length, 0);
 });

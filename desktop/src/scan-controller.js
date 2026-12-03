@@ -46,16 +46,82 @@
             }
         }
 
-        function render() {
+        // Draws the whole screen, or only the sentence and the results (what a
+        // progress event changes).
+        function render(onlyResults) {
             const key = focusKey();
-            Screen.drawToolbar(doc, els, ui);
-            Screen.drawSidebar(doc, els, ui);
+            if (!onlyResults) {
+                Screen.drawToolbar(doc, els, ui);
+                Screen.drawSidebar(doc, els, ui);
+            }
             Screen.drawSentence(doc, els, ui, env.now());
             Screen.drawResults(doc, els, ui);
             Screen.drawDetail(doc, els, ui);
             wire();
             restoreFocus(key);
         }
+
+        const log = (...args) => (env.log || (() => {}))(...args);
+        const scanning = () => ui.phase === "scanning";
+        const notify = () => (env.onScanChange || (() => {}))(scanning());
+
+        // Runs the scan the screen has chosen. A full scan is confirmed first.
+        async function runScan() {
+            if (!S.canScan(ui)) return;
+            const request = root.ViewModel.scanRequest(ui.mode, ui.places.quick, ui.checked, ui.folders, ui.recursive);
+            if (request.error) {
+                ui = S.fail(ui, request.error);
+                render();
+                return;
+            }
+            if (ui.mode === "full") {
+                const go = await env.dialog.confirm(
+                    "A full scan checks every drive and can take a long time. You can cancel at any time. Start?",
+                    { title: "Full scan", kind: "warning" }
+                );
+                if (!go) return;
+            }
+            ui = S.startScan(ui);
+            render();
+            notify();
+            let ok = false;
+            try {
+                ui = S.finish(ui, await invoke(request.command, request.args));
+                ok = true;
+            } catch (err) {
+                ui = S.fail(ui, String(err));
+            }
+            render();
+            notify();
+            if (ok) {
+                try {
+                    await env.refreshHistory();
+                } catch (err) {
+                    log("could not refresh the history:", err);
+                }
+            }
+        }
+
+        // A cancel can take as long as the file being read (up to 100 MB): show
+        // that it was asked for, and let the scan's own result end it.
+        async function cancelScan() {
+            if (ui.cancelling) return;
+            ui = S.requestCancel(ui);
+            render();
+            try {
+                await invoke("cancel_scan_cmd");
+            } catch (err) {
+                log("cancel failed:", err);
+            }
+        }
+
+        els.go.addEventListener("click", () => (scanning() ? cancelScan() : runScan()));
+        Promise.resolve(env.listen("scan-progress", event => {
+            if (scanning()) {
+                ui = S.progress(ui, event.payload);
+                render(true);
+            }
+        })).catch(err => log("could not listen for scan progress:", err));
 
         // The mode switch is a radio group: click chooses, the arrow keys move and wrap.
         const modes = Array.from(els.mode.querySelectorAll("[data-mode]"));
@@ -83,7 +149,7 @@
 
         return {
             ready,
-            isScanning: () => ui.phase === "scanning",
+            isScanning: scanning,
             setBusy(busy) {
                 ui = S.setBusy(ui, busy);
                 render();
