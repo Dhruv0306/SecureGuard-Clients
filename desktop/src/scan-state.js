@@ -13,6 +13,7 @@
             checked: [],
             folders: [],
             recursive: true,
+            busy: false,
             phase: "idle",
         };
     }
@@ -73,9 +74,14 @@
         return state.mode === "quick" ? state.places.quick : state.mode === "full" ? state.places.full : [];
     }
 
-    // Whether the Scan button works: nothing is running and something is selected.
+    // Something else is busy (a signature sync): no scan can start until it ends.
+    function setBusy(state, busy) {
+        return { ...state, busy: Boolean(busy) };
+    }
+
+    // Whether the Scan button works: nothing is running or busy and something is selected.
     function canScan(state) {
-        if (running(state)) {
+        if (running(state) || state.busy) {
             return false;
         }
         return state.mode === "quick" ? state.checked.length > 0 : state.mode === "custom" ? state.folders.length > 0 : true;
@@ -192,7 +198,7 @@
     }
 
     root.ScanState = {
-        initial, withPlaces, withStatus, setMode, togglePlace, addFolder, removeFolder, setRecursive, listFor, canScan,
+        initial, withPlaces, withStatus, setBusy, setMode, togglePlace, addFolder, removeFolder, setRecursive, listFor, canScan,
         startScan, progress, finish, fail, showFile, requestCancel, setFilter, toggleRow, chips, rows, summaryInput,
     };
 })(window);

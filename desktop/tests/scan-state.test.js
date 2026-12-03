@@ -254,6 +254,24 @@ test("asking to cancel marks the running scan as cancelling, and the end of the 
     assert.equal(S.requestCancel(idle), idle, "nothing to cancel when no scan runs");
 });
 
+test("something else being busy (a signature sync) stops a scan from starting and is shown by canScan", () => {
+    const s = loaded();
+    assert.equal(s.busy, false);
+    const busy = leavesInputAlone(s, st => S.setBusy(st, true));
+    assert.equal(busy.busy, true);
+    assert.equal(S.canScan(S.setBusy(s, true)), false);
+    assert.equal(S.startScan(S.setBusy(s, true)).phase, "idle");
+    assert.equal(S.canScan(S.setBusy(S.setBusy(s, true), false)), true);
+});
+
+test("being busy does not change a scan that is already running or its result", () => {
+    const running = S.startScan(loaded());
+    assert.equal(S.setBusy(running, true).phase, "scanning");
+    const done = S.finish(S.setBusy(running, true), report([]));
+    assert.equal(done.phase, "done");
+    assert.equal(done.busy, true);
+});
+
 test("copy review: no em dash or en dash in the source", () => {
     assert.ok(!/[\u2013\u2014]/.test(fs.readFileSync(new URL("../src/scan-state.js", import.meta.url), "utf8")));
 });
