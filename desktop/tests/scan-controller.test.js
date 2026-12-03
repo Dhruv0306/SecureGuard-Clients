@@ -1,0 +1,116 @@
+// Checks the Scan screen's controller (desktop/src/scan-controller.js): it joins
+// the state, the drawing and the commands. The page is the small fake document
+// and the commands are a table of answers, so the whole screen runs in Node.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+import { scanPage, fakeInvoke, tick, QUICK, FULL } from "./scan-page.js";
+
+const context = {};
+context.window = context;
+for (const file of ["scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
+    vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
+}
+const Controller = context.ScanController;
+
+const NOW = new Date(2026, 10, 28);
+const WHEN = new Date(2026, 10, 11, 18, 2).getTime() / 1000;
+const ANSWERS = {
+    scan_places_cmd: { quick: QUICK, full: FULL },
+    signature_status_cmd: { total: 48731, last_checked_at: WHEN },
+};
+
+async function open(extra = {}, overrides = {}) {
+    const { doc, els } = scanPage();
+    const { invoke, calls } = fakeInvoke({ ...ANSWERS, ...extra });
+    const listeners = {};
+    const env = {
+        doc, invoke, now: () => NOW, refreshHistory: async () => {}, onScanChange: () => {},
+        listen: async (name, fn) => { (listeners[name] ||= []).push(fn); },
+        dialog: { open: async () => null, confirm: async () => true },
+        ...overrides,
+    };
+    const api = Controller.start(env);
+    await api.ready;
+    return { doc, els, calls, api, listeners, env };
+}
+
+const lines = els => els.lines.children.map(c => c.textContent);
+const checkboxes = els => els.side.querySelectorAll("[data-path]");
+const modeButton = (els, mode) => els.mode.querySelectorAll("[data-mode]").find(b => b.getAttribute("data-mode") === mode);
+
+test("opening the screen asks for the places and the signature status once, then draws the idle screen", async () => {
+    const { els, calls } = await open();
+    assert.deepEqual(calls.map(c => c[0]).sort(), ["scan_places_cmd", "signature_status_cmd"]);
+    assert.equal(els.headline.textContent, "Ready to scan.");
+    assert.deepEqual(lines(els), ["Quick scan checks 3 folders. Signatures last checked 11 Nov, 18:02."]);
+    assert.equal(els.targets.textContent, "Downloads, Desktop, Documents");
+    assert.equal(checkboxes(els).length, 3);
+    assert.equal(els.go.disabled, false);
+});
+
+test("if the places or the status cannot be read the screen still draws and nothing throws", async () => {
+    const { els } = await open({ scan_places_cmd: () => { throw "boom"; }, signature_status_cmd: () => { throw "boom"; } });
+    assert.equal(els.headline.textContent, "Ready to scan.");
+    assert.deepEqual(lines(els), ["Quick scan checks 0 folders. Signatures have not been checked yet."]);
+    assert.equal(els.go.disabled, true);
+});
+
+test("choosing Full redraws the toolbar, the sidebar and the sentence", async () => {
+    const { els } = await open();
+    modeButton(els, "full").click();
+    assert.equal(els.side.querySelector(".side-title").textContent, "Full scan checks");
+    assert.equal(els.targets.textContent, "Downloads, Desktop, Documents, C:, D:");
+    assert.equal(lines(els)[0], "Full scan checks 3 folders and 2 drives, so it can take a long time.");
+    assert.equal(modeButton(els, "full").getAttribute("aria-checked"), "true");
+});
+
+test("the arrow keys move between the modes, wrap around, and keep focus on the chosen one", async () => {
+    const { els, doc } = await open();
+    const quick = modeButton(els, "quick");
+    quick.dispatch("keydown", { key: "ArrowRight" });
+    assert.equal(modeButton(els, "full").getAttribute("aria-checked"), "true");
+    assert.equal(doc.activeElement, modeButton(els, "full"));
+    modeButton(els, "full").dispatch("keydown", { key: "ArrowLeft" });
+    assert.equal(modeButton(els, "quick").getAttribute("aria-checked"), "true");
+    quick.dispatch("keydown", { key: "ArrowLeft" });
+    assert.equal(modeButton(els, "custom").getAttribute("aria-checked"), "true", "wraps from the first to the last");
+    modeButton(els, "custom").dispatch("keydown", { key: "ArrowDown" });
+    assert.equal(modeButton(els, "quick").getAttribute("aria-checked"), "true", "wraps from the last to the first");
+    quick.dispatch("keydown", { key: "a" });
+    assert.equal(modeButton(els, "quick").getAttribute("aria-checked"), "true", "other keys do nothing");
+});
+
+test("unticking a place updates the field and the sentence, and focus stays on the box", async () => {
+    const { els, doc } = await open();
+    const box = checkboxes(els)[1];
+    box.focus();
+    box.checked = false;
+    box.dispatch("change");
+    assert.equal(els.targets.textContent, "Downloads, Documents");
+    assert.equal(lines(els)[0].slice(0, 28), "Quick scan checks 2 folders.");
+    assert.equal(doc.activeElement.getAttribute("data-path"), QUICK[1].path);
+    assert.ok(checkboxes(els).includes(doc.activeElement), "focus is on the box that is on the page now, not the one that was replaced");
+    assert.equal(checkboxes(els)[1].checked, false);
+});
+
+test("with every place unticked Scan is off", async () => {
+    const { els } = await open();
+    for (const path of QUICK.map(p => p.path)) {
+        const box = checkboxes(els).find(b => b.getAttribute("data-path") === path);
+        box.dispatch("change");
+    }
+    assert.equal(els.go.disabled, true);
+    assert.equal(els.targets.textContent, "No folders chosen");
+});
+
+test("something else being busy turns Scan off, and not busy turns it back on", async () => {
+    const { els, api } = await open();
+    api.setBusy(true);
+    assert.equal(els.go.disabled, true);
+    api.setBusy(false);
+    assert.equal(els.go.disabled, false);
+    assert.equal(api.isScanning(), false);
+});
