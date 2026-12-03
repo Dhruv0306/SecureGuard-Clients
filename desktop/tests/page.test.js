@@ -170,3 +170,13 @@ test("the result list is a list, and the sentence is announced politely", () => 
     assert.match(page, /id="sc-lines"[^>]*aria-live="polite"|aria-live="polite"[^>]*id="sc-lines"/);
     assert.match(page, /<h1[^>]*id="sc-headline"/);
 });
+
+test("shell.css has a rule for every class the Scan screen draws", () => {
+    const shell = read("shell.css");
+    const drawn = ["seg", "on", "off", "targets", "t", "go", "cancel", "side-block", "side-title", "pl", "ro", "n", "hint", "cb",
+        "rm", "add", "opt", "lnk", "locked", "sub", "chips", "chip", "bar", "row", "row-head", "main", "name", "reason", "place",
+        "score", "sr", "bad", "sus", "ok", "open", "k", "v", "lead", "verd", "word", "s", "why-title", "why-l", "det"];
+    for (const name of drawn) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(shell), `no rule for .${name}`);
+    }
+});
