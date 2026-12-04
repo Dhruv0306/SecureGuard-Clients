@@ -267,3 +267,184 @@ test("progress that arrives when no scan runs is ignored", async () => {
     assert.equal(o.els.headline.textContent, "Ready to scan.");
     assert.equal(o.els.list.children.length, 0);
 });
+
+// --- folders, one file, chips and rows ---
+
+const PICS = "C:\\Users\\Meera\\Pictures";
+const WORK = "D:\\Work";
+const custom = o => modeButton(o.els, "custom").click();
+const side = (o, name) => o.els.side.querySelector(`[data-action="${name}"]`);
+const opened = [];
+const dialogs = (answers) => ({
+    open: async options => { opened.push(plain(options)); return answers.shift() ?? null; },
+    confirm: async () => true,
+});
+
+test("Add a folder asks for a folder, adds it once, and a cancelled dialog adds nothing", async () => {
+    opened.length = 0;
+    const o = await open({}, { dialog: dialogs([PICS, PICS, null, WORK]) });
+    custom(o);
+    for (let i = 0; i < 4; i += 1) {
+        side(o, "add-folder").click();
+        await tick();
+    }
+    assert.deepEqual(opened, Array(4).fill({ directory: true, multiple: false }));
+    assert.deepEqual(o.els.side.querySelectorAll(".n").map(n => n.textContent), ["\u2026\\Meera\\Pictures", "D:\\Work"]);
+    assert.equal(o.els.targets.textContent, "\u2026\\Meera\\Pictures, D:\\Work");
+    assert.equal(o.els.go.disabled, false);
+});
+
+test("a folder is removed with its remove button", async () => {
+    const o = await open({}, { dialog: dialogs([PICS, WORK]) });
+    custom(o);
+    for (let i = 0; i < 2; i += 1) {
+        side(o, "add-folder").click();
+        await tick();
+    }
+    o.els.side.querySelectorAll("[data-remove]")[0].click();
+    assert.deepEqual(o.els.side.querySelectorAll(".n").map(n => n.textContent), ["D:\\Work"]);
+    o.els.side.querySelectorAll("[data-remove]")[0].click();
+    assert.equal(o.els.go.disabled, true);
+});
+
+test("a Custom scan sends the chosen folders, the custom preset and the subfolder choice", async () => {
+    const o = await open({ scan_selected_cmd: report([]) }, { dialog: dialogs([PICS, WORK]) });
+    custom(o);
+    for (let i = 0; i < 2; i += 1) {
+        side(o, "add-folder").click();
+        await tick();
+    }
+    const box = side(o, "recursive");
+    box.checked = false;
+    box.dispatch("change");
+    o.els.go.click();
+    await tick();
+    assert.deepEqual(plain(o.calls.filter(c => c[0] === "scan_selected_cmd")), [[
+        "scan_selected_cmd", { paths: [PICS, WORK], preset: "custom", recursive: false }]]);
+    assert.equal(o.els.headline.textContent, "Nothing looks wrong.");
+    assert.equal(side(o, "recursive").checked, false, "the choice survives the redraw");
+});
+
+test("while a scan runs the folder controls do nothing", async () => {
+    const scan = slowScan();
+    opened.length = 0;
+    const o = await open({ scan_quick_cmd: scan.command }, { dialog: dialogs([PICS]) });
+    o.els.go.click();
+    await tick();
+    modeButton(o.els, "custom").click();
+    assert.equal(modeButton(o.els, "quick").getAttribute("aria-checked"), "true", "the mode cannot change mid-scan");
+    scan.end(report([]));
+    await tick();
+    assert.equal(opened.length, 0);
+});
+
+test("Check one file shows the verdict, the details and the checked path, and refreshes the history", async () => {
+    opened.length = 0;
+    let refreshed = 0;
+    const result = { file_name: "invoice.pdf.exe", sha256: "9f3a", verdict: "Malicious", score: 92, contributions: [{ reason: "EXTENSION_MASQUERADE", points: 40 }] };
+    const o = await open({ scan_file_cmd: result }, { dialog: dialogs(["C:\\x\\invoice.pdf.exe"]), refreshHistory: async () => { refreshed += 1; } });
+    custom(o);
+    side(o, "pick-file").click();
+    await tick();
+    assert.deepEqual(opened, [{ multiple: false, directory: false }]);
+    assert.deepEqual(plain(o.calls.filter(c => c[0] === "scan_file_cmd")), [["scan_file_cmd", { path: "C:\\x\\invoice.pdf.exe" }]]);
+    assert.equal(o.els.headline.textContent, "This file is likely malicious.");
+    assert.equal(o.els.detail.querySelector(".word").textContent, "Likely malicious");
+    assert.equal(o.els.targets.textContent, "C:\\x\\invoice.pdf.exe");
+    assert.equal(refreshed, 1);
+});
+
+test("Check another file works from the result, and a cancelled dialog changes nothing", async () => {
+    const o = await open({ scan_file_cmd: { file_name: "a.exe", verdict: "Clean", score: 1 } }, { dialog: dialogs(["C:\\a.exe", null, "C:\\b.exe"]) });
+    custom(o);
+    side(o, "pick-file").click();
+    await tick();
+    assert.equal(o.els.headline.textContent, "This file looks clean.");
+    o.els.detail.querySelector('[data-action="pick-file"]').click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_file_cmd").length, 1, "the dialog was cancelled");
+    assert.equal(o.els.headline.textContent, "This file looks clean.");
+    o.els.detail.querySelector('[data-action="pick-file"]').click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_file_cmd").length, 2);
+});
+
+test("a file that cannot be checked shows the error, and a second click while checking is ignored", async () => {
+    let end;
+    const o = await open({ scan_file_cmd: () => new Promise((_, reject) => { end = reject; }) }, { dialog: dialogs(["C:\\a.exe", "C:\\b.exe"]) });
+    custom(o);
+    side(o, "pick-file").click();
+    await tick();
+    side(o, "pick-file").click();
+    await tick();
+    assert.equal(o.calls.filter(c => c[0] === "scan_file_cmd").length, 1);
+    end("The file could not be read.");
+    await tick();
+    assert.equal(o.els.headline.textContent, "The scan could not start.");
+    assert.deepEqual(lines(o.els), ["The file could not be read."]);
+});
+
+test("a chip filters the rows to its place and the All chip shows everything again", async () => {
+    const o = await open({ scan_quick_cmd: report([A, B, f("C:\\Users\\Meera\\Downloads\\c.dll", "Suspicious", 50)]) });
+    o.els.go.click();
+    await tick();
+    const chip = name => o.els.chips.querySelectorAll("[data-chip]").find(c => c.textContent.startsWith(name));
+    chip("Desktop").click();
+    assert.deepEqual(names(o.els), ["b.zip"]);
+    assert.equal(chip("Desktop").getAttribute("aria-pressed"), "true");
+    chip("All").click();
+    assert.deepEqual(names(o.els), ["a.exe", "c.dll", "b.zip"]);
+});
+
+test("a row opens in place, opening another closes the first, and clicking the open one closes it", async () => {
+    const o = await open({ scan_quick_cmd: report([A, B]) });
+    o.els.go.click();
+    await tick();
+    const head = i => o.els.list.querySelectorAll(".row-head")[i];
+    head(0).click();
+    assert.equal(o.els.list.querySelectorAll(".open").length, 1);
+    assert.equal(head(0).getAttribute("aria-expanded"), "true");
+    head(1).click();
+    assert.equal(o.els.list.querySelectorAll(".open").length, 1);
+    assert.equal(head(0).getAttribute("aria-expanded"), "false");
+    assert.equal(head(1).getAttribute("aria-expanded"), "true");
+    head(1).click();
+    assert.equal(o.els.list.querySelectorAll(".open").length, 0);
+});
+
+test("a new scan clears the filter and the open row", async () => {
+    const o = await open({ scan_quick_cmd: report([A, B]) });
+    o.els.go.click();
+    await tick();
+    o.els.list.querySelectorAll(".row-head")[0].click();
+    o.els.chips.querySelectorAll("[data-chip]")[2].click();
+    o.els.go.click();
+    await tick();
+    assert.equal(o.els.list.querySelectorAll(".open").length, 0);
+    assert.equal(o.els.chips.querySelector(".on").textContent.startsWith("All"), true);
+});
+
+test("a dialog that answers with a list gives its first folder", async () => {
+    const o = await open({}, { dialog: dialogs([[PICS]]) });
+    custom(o);
+    side(o, "add-folder").click();
+    await tick();
+    assert.deepEqual(o.els.side.querySelectorAll(".n").map(n => n.textContent), ["\u2026\\Meera\\Pictures"]);
+});
+
+test("during a Custom scan the add button does not open the dialog", async () => {
+    const scan = slowScan();
+    opened.length = 0;
+    const o = await open({ scan_selected_cmd: scan.command }, { dialog: dialogs([PICS, WORK]) });
+    custom(o);
+    side(o, "add-folder").click();
+    await tick();
+    o.els.go.click();
+    await tick();
+    assert.equal(o.api.isScanning(), true);
+    side(o, "add-folder").click();
+    await tick();
+    assert.equal(opened.length, 1, "only the first add opened a dialog");
+    scan.end(report([]));
+    await tick();
+});

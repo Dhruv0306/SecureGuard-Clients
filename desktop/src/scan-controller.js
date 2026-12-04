@@ -36,13 +36,72 @@
             if (target) target.focus();
         }
 
+        // Checks one file: asks which, then shows the verdict. Not during a scan.
+        let checkingFile = false;
+        async function pickFile() {
+            if (checkingFile || scanning()) return;
+            const path = await env.dialog.open({ multiple: false, directory: false });
+            if (!path) return;
+            checkingFile = true;
+            let ok = false;
+            try {
+                ui = S.showFile(ui, await invoke("scan_file_cmd", { path }), path);
+                ok = true;
+            } catch (err) {
+                ui = S.fail(ui, String(err));
+            }
+            checkingFile = false;
+            render();
+            if (ok) {
+                try {
+                    await env.refreshHistory();
+                } catch (err) {
+                    log("could not refresh the history:", err);
+                }
+            }
+        }
+
+        async function addFolder() {
+            if (scanning()) return;
+            const picked = await env.dialog.open({ directory: true, multiple: false });
+            const path = Array.isArray(picked) ? picked[0] : picked;
+            if (!path) return;
+            ui = S.addFolder(ui, path);
+            render();
+        }
+
+        // Runs `change` on the state and draws, for a control that drawing made.
+        function onEvent(el, type, change) {
+            el.addEventListener(type, () => {
+                ui = change(ui, el);
+                render();
+            });
+        }
+
         // The controls that drawing creates anew each time get their listeners here.
         function wire() {
             for (const box of Array.from(els.side.querySelectorAll("[data-path]"))) {
-                box.addEventListener("change", () => {
-                    ui = S.togglePlace(ui, box.getAttribute("data-path"));
-                    render();
-                });
+                onEvent(box, "change", state => S.togglePlace(state, box.getAttribute("data-path")));
+            }
+            for (const remove of Array.from(els.side.querySelectorAll("[data-remove]"))) {
+                onEvent(remove, "click", state => S.removeFolder(state, remove.getAttribute("data-remove")));
+            }
+            for (const box of Array.from(els.side.querySelectorAll('[data-action="recursive"]'))) {
+                onEvent(box, "change", state => S.setRecursive(state, box.checked));
+            }
+            for (const add of Array.from(els.side.querySelectorAll('[data-action="add-folder"]'))) {
+                add.addEventListener("click", addFolder);
+            }
+            for (const area of [els.side, els.detail]) {
+                for (const pick of Array.from(area.querySelectorAll('[data-action="pick-file"]'))) {
+                    pick.addEventListener("click", pickFile);
+                }
+            }
+            for (const chip of Array.from(els.chips.querySelectorAll("[data-chip]"))) {
+                onEvent(chip, "click", state => S.setFilter(state, chip.getAttribute("data-chip")));
+            }
+            for (const head of Array.from(els.list.querySelectorAll("[data-row]"))) {
+                onEvent(head, "click", state => S.toggleRow(state, head.getAttribute("data-row")));
             }
         }
 
