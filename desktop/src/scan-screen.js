@@ -175,10 +175,10 @@
     const WORD = { bad: "Likely malicious", sus: "Worth a look" };
 
     // The filter chips: All, then each place that has findings. Hidden when
-    // there is nothing found, so a clean scan has none.
+    // there is nothing found (a clean scan has none) and while a scan runs.
     function drawChips(doc, els, state) {
         const chips = root.ScanState.chips(state);
-        const any = chips[0].count > 0;
+        const any = chips[0].count > 0 && !running(state);
         els.chips.classList.toggle("hidden", !any);
         els.chips.replaceChildren(...(any ? chips.map(chip => {
             const pressed = chip.key === state.filter;

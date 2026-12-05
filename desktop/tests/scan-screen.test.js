@@ -500,3 +500,14 @@ test("a file name, reason or path with markup in it is shown as text in the deta
     assert.equal(els.detail.querySelector(".sha").textContent, "<u>");
     for (const tag of ["script", "i", "u"]) assert.equal(els.detail.querySelectorAll(tag).length, 0, tag);
 });
+
+test("no chips while a scan runs, only after it ends", () => {
+    const { doc, els } = page();
+    const s = S.progress(S.startScan(ready()), { scanned: 5, findings: 2, current_dir: "C:\\x", new_findings: [found[0], found[1]] });
+    Screen.drawResults(doc, els, s);
+    assert.ok(els.chips.classList.contains("hidden"));
+    assert.equal(els.chips.children.length, 0);
+    assert.equal(rowItems(els).length, 2, "the findings so far are still listed");
+    Screen.drawResults(doc, els, S.finish(s, report(found)));
+    assert.equal(els.chips.classList.contains("hidden"), false);
+});
