@@ -78,8 +78,9 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "main.js"]);
+    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
+    assert.match(main, /ScanController\.start\(/);
 });
 
 // The text of the <section data-view="name"> element, with its nested sections.

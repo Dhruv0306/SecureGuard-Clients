@@ -246,6 +246,7 @@ domainInput.addEventListener("keydown", (event) => {
 let scanning = false;
 let cancelling = false;
 let syncing = false;
+let scanScreen = null; // the new Scan screen (scan-controller.js), started at the end
 let keyBusy = false;
 // Set when the scan command returns, so a progress event that arrives late
 // cannot add rows to, or change, the final report.
@@ -256,7 +257,10 @@ let maliciousShown = 0;
 let suspiciousShown = 0;
 
 function refreshControls() {
-    const busy = scanning || syncing;
+    const busy = scanning || syncing || (scanScreen !== null && scanScreen.isScanning());
+    if (scanScreen !== null) {
+        scanScreen.setBusy(syncing); // a sync and a scan never run together
+    }
     for (const control of [scanFolderBtn, recursiveBox, quickScanBtn, fullScanBtn]) {
         control.disabled = busy;
     }
@@ -486,6 +490,17 @@ keyRemoveBtn.addEventListener("click", async () => {
 });
 
 loadKeyStatus();
+
+scanScreen = window.ScanController.start({
+    doc: document,
+    invoke,
+    listen,
+    dialog: { open, confirm },
+    now: () => new Date(),
+    refreshHistory,
+    onScanChange: refreshControls,
+    log: (...args) => console.error(...args),
+});
 
 // Events from the Rust side. Registered once, at startup.
 (async () => {
