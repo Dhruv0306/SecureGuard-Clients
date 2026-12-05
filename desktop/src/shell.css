@@ -27,12 +27,11 @@ body {
 h1 { margin: 0 0 0.4rem; font-size: 1.5625rem; line-height: 1.2; font-weight: 700; }
 h2 { margin: 1.6rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
 h3 { margin: 1rem 0 0.4rem; font-size: 0.875rem; font-weight: 700; }
-.hint, #progress-dir, #picked-file, #domain-status, .finding-path, .finding-reasons { color: var(--muted); font-size: 0.8125rem; }
+.hint, #domain-status { color: var(--muted); font-size: 0.8125rem; }
 
 button { height: 2.375rem; padding: 0 1.1rem; border: 1.5px solid var(--accent); border-radius: 0.55rem; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
-.cancel-btn, .unblock-btn { background: transparent; color: var(--accent); }
-.unblock-btn { height: auto; padding: 0; border: 0; font-weight: 600; }
+.unblock-btn { height: auto; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
 input[type="checkbox"] { accent-color: var(--accent); }
 .checkbox { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
@@ -41,18 +40,11 @@ details > summary { cursor: pointer; font-weight: 600; }
 .scan-controls, .domain-input-row, .helper-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
 .domain-input-row input { flex: 1; min-width: 12rem; max-width: 30rem; }
 
-#scan-progress { margin: 1rem 0; }
-#scan-banner { margin: 0.8rem 0; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--sus-bg); }
-#scan-banner.banner-error { background: var(--bad-bg); }
-#scan-summary { margin: 0.8rem 0; font-weight: 600; }
+#history-list, #blocked-domains-list { margin: 0; padding: 0; list-style: none; }
+.history-item, .domain-item { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
 
-.finding-list, #history-list, #blocked-domains-list { margin: 0; padding: 0; list-style: none; }
-.finding-row, .history-item, .domain-item { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
-.finding-head { display: flex; align-items: baseline; gap: 0.75rem; }
-.finding-score { margin-left: auto; font-size: 1rem; font-weight: 700; }
+
 .domain-item { display: flex; align-items: center; justify-content: space-between; }
-#verdict-panel { margin-top: 0.8rem; padding: 0.7rem 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-.verdict-badge { font-weight: 700; }
 .verdict-clean { color: var(--ok); }
 .verdict-suspicious { color: var(--sus); }
 .verdict-malicious, .verdict-error { color: var(--bad); }

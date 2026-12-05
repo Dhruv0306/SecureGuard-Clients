@@ -15,7 +15,7 @@ const idsIn = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 
 test("every element main.js looks up by id is in the page exactly once", () => {
     const wanted = [...main.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
-    assert.ok(wanted.length > 30, "main.js looks up few ids: has the lookup style changed?");
+    assert.ok(wanted.length >= 12, "main.js looks up few ids: has the lookup style changed?");
     const present = idsIn(page);
     for (const id of new Set(wanted)) {
         const times = present.filter(p => p === id).length;
@@ -179,5 +179,17 @@ test("shell.css has a rule for every class the Scan screen draws", () => {
         "score", "sr", "bad", "sus", "ok", "open", "k", "v", "lead", "verd", "word", "s", "why-title", "why-l", "det"];
     for (const name of drawn) {
         assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(shell), `no rule for .${name}`);
+    }
+});
+
+test("the old Scan controls and results are gone from the page, and main.js no longer looks for them", () => {
+    const old = ["scan-folder-btn", "recursive-checkbox", "quick-scan-btn", "full-scan-btn", "cancel-scan-btn", "scan-progress",
+        "progress-text", "progress-dir", "scan-banner", "scan-summary", "summary-text", "skipped-text", "scan-results", "no-findings",
+        "malicious-heading", "malicious-list", "suspicious-group", "suspicious-summary", "suspicious-list", "pick-file-btn",
+        "picked-file", "verdict-panel", "verdict-badge", "verdict-details", "folder-scan-section", "scan-section"];
+    const present = idsIn(page);
+    for (const id of old) {
+        assert.ok(!present.includes(id), `#${id} is still in the page`);
+        assert.ok(!main.includes(`"${id}"`), `main.js still looks up #${id}`);
     }
 });
