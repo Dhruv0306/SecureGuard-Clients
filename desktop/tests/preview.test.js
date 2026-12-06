@@ -176,11 +176,52 @@ test("the loader takes the page and its script list from ../src/index.html, so i
 test("the README names the flags the stand-in understands", () => {
     const readme = text("../preview/README.md");
     const stub = text("../preview/stub.js");
-    const flags = ["results", "clean", "stopped", "scanning", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run"];
+    const flags = ["results", "clean", "stopped", "scanning", "scan-error", "no-places", "file-clean", "file-suspicious", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run"];
     for (const flag of flags) {
         assert.ok(readme.includes(`\`${flag}\``), `README does not mention ${flag}`);
     }
     assert.ok(/python -m http\.server/.test(readme), "README does not say how to serve the folder");
     assert.ok(!/[\u2013\u2014]/.test(readme + text("../preview/preview.js") + previewPage()));
     assert.ok(stub.includes("blocking-unsupported"), "the flag list in this test is out of date");
+});
+
+// --- the Scan screen's states ---
+
+test("a single-file check answers malicious by default, and clean or suspicious with a flag", async () => {
+    const verdict = async search => plain(await load(search).__TAURI__.core.invoke("scan_file_cmd", { path: "C:\\x\\a.exe" })).verdict;
+    assert.equal(await verdict(""), "Malicious");
+    assert.equal(await verdict("?state=file-clean"), "Clean");
+    assert.equal(await verdict("?state=file-suspicious"), "Suspicious");
+});
+
+test("a checked file keeps the name of the file that was asked about", async () => {
+    const result = plain(await load("?state=file-clean").__TAURI__.core.invoke("scan_file_cmd", { path: "C:\\x\\notes.txt" }));
+    assert.equal(result.file_name, "notes.txt");
+    assert.deepEqual(result.contributions, [], "a clean file has no reasons");
+});
+
+test("the scan-error flag makes every scan command fail with the already-running text", async () => {
+    const { invoke } = load("?state=scan-error").__TAURI__.core;
+    for (const command of ["scan_quick_cmd", "scan_full_cmd", "scan_folder_cmd", "scan_selected_cmd"]) {
+        await assert.rejects(() => invoke(command, {}), /A scan is already running\./, command);
+    }
+});
+
+test("the no-places flag gives empty place lists, and the lists are full otherwise", async () => {
+    const places = async search => plain(await load(search).__TAURI__.core.invoke("scan_places_cmd"));
+    const none = await places("?state=no-places");
+    assert.deepEqual([none.quick.length, none.full.length], [0, 0]);
+    const some = await places("");
+    assert.ok(some.quick.length >= 5 && some.full.length > some.quick.length);
+});
+
+test("the folder dialog answers a different folder each time, and the file dialog answers one file", async () => {
+    const { dialog } = load().__TAURI__;
+    const first = await dialog.open({ directory: true, multiple: false });
+    const second = await dialog.open({ directory: true, multiple: false });
+    assert.ok(first && second && first !== second);
+    const many = new Set();
+    for (let i = 0; i < 8; i += 1) many.add(await dialog.open({ directory: true }));
+    assert.ok(many.size >= 3, "it cycles through several folders");
+    assert.match(await dialog.open({ directory: false, multiple: false }), /\.exe$/);
 });

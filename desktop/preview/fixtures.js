@@ -60,7 +60,22 @@
         ["Startup", "C:\\Users\\Meera\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup"]]
         .map(([label, path]) => ({ label, path }));
 
-    const places = () => ({
+    // What checking one file answers: malicious by default, clean or suspicious
+    // with a flag. `path` is the file that was asked about.
+    function fileResult(flags, path) {
+        const name = String(path).split(/[\\/]/).pop();
+        if (flags.has("file-clean")) {
+            return { file_name: name, sha256: "d41a07c3e92b5f68a0c1d7e43b92f56a8e10d7c4b3a2951f06e8d7c9b0a1f23e", verdict: "Clean", score: 3, threat_type: null, contributions: [] };
+        }
+        if (flags.has("file-suspicious")) {
+            return { ...FINDINGS[2].result, file_name: name };
+        }
+        return { ...FINDINGS[0].result, file_name: name };
+    }
+
+    const places = flags => flags && flags.has("no-places") ? { quick: [], full: [] } : placesAll();
+
+    const placesAll = () => ({
         quick: quickPlaces(),
         full: [...quickPlaces(), { label: "C:", path: "C:\\" }, { label: "D:", path: "D:\\" }],
     });
@@ -87,7 +102,7 @@
         : { total: 48731, last_checked_at: 1794420120 };
 
     root.PreviewFixtures = {
-        FINDINGS, parseFlags, report, recent, places, helper, keyStatus, sync, signatureStatus,
+        FINDINGS, parseFlags, report, recent, places, fileResult, helper, keyStatus, sync, signatureStatus,
         domains: () => ["login-verify-account.example", "cdn-payload-host.example", "track.adfarm-eu.example"],
     };
 })(window);
