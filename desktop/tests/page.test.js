@@ -193,3 +193,14 @@ test("the old Scan controls and results are gone from the page, and main.js no l
         assert.ok(!main.includes(`"${id}"`), `main.js still looks up #${id}`);
     }
 });
+
+test("the sidebar's Add a folder and the check-a-file links are in the accent colour even though they are buttons", () => {
+    const shell = read("shell.css");
+    // A rule for `button.pl` (specificity 0,1,1) would otherwise beat `.add` (0,1,0).
+    assert.match(shell, /button\.add[^{]*\{[^}]*color:\s*var\(--accent\)/);
+    assert.match(shell, /button\.lnk[^{]*\{[^}]*color:\s*var\(--accent\)/);
+});
+
+test("a hint in the sidebar lines up with the titles and rows around it", () => {
+    assert.match(read("shell.css"), /\.side-block \.hint\s*\{[^}]*padding:\s*0 0\.5rem/);
+});
