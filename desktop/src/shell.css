@@ -69,6 +69,7 @@ button.pl, button.lnk, button.rm { height: auto; border: 0; background: transpar
 .rm { margin-left: auto; padding: 0.25rem; color: var(--muted); }
 .add, .lnk { color: var(--accent); font-weight: 600; }
 button.add, button.lnk { color: var(--accent); }
+button.rm { color: var(--muted); }
 .side-block .hint { margin: 0.2rem 0 0.4rem; padding: 0 0.5rem; }
 .lnk { display: inline-flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0.5rem 0; padding: 0; font-size: 0.8125rem; }
 .opt { display: flex; align-items: center; gap: 0.55rem; margin: 0.7rem 0.5rem 0; color: var(--muted); font-size: 0.8125rem; }

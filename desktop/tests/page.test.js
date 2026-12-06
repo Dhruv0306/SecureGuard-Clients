@@ -199,6 +199,7 @@ test("the sidebar's Add a folder and the check-a-file links are in the accent co
     // A rule for `button.pl` (specificity 0,1,1) would otherwise beat `.add` (0,1,0).
     assert.match(shell, /button\.add[^{]*\{[^}]*color:\s*var\(--accent\)/);
     assert.match(shell, /button\.lnk[^{]*\{[^}]*color:\s*var\(--accent\)/);
+    assert.match(shell, /button\.rm[^{]*\{[^}]*color:\s*var\(--muted\)/, "the remove buttons are muted");
 });
 
 test("a hint in the sidebar lines up with the titles and rows around it", () => {
