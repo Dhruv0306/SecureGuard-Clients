@@ -222,6 +222,75 @@
         });
     }
 
+    // A folder for a short list: the last two parts led by an ellipsis, keeping
+    // the separator the path came with (C:\Users\Meera\Pictures gives
+    // ...\Meera\Pictures, with the ellipsis character). A path with two parts or
+    // fewer is left as it is.
+    function shortFolder(path) {
+        if (typeof path !== "string") {
+            return "";
+        }
+        const trimmed = path.replace(/[\\/]+$/, "");
+        const parts = trimmed.split(/[\\/]/).filter(part => part !== "");
+        if (parts.length < 3) {
+            return path;
+        }
+        const separator = trimmed.includes("\\") ? "\\" : "/";
+        return `${ELLIPSIS}${separator}${parts.slice(-2).join(separator)}`;
+    }
+
+    // The toolbar's read-only summary of what a scan covers. `places` is the list
+    // for the mode (the Quick places, or everything Full covers); `checked` holds
+    // the paths ticked for Quick.
+    function targetsText(mode, places, checked, customFolders) {
+        const none = "No folders chosen";
+        let names;
+        if (mode === "quick") {
+            const ticked = new Set(checked || []);
+            names = (places || []).filter(place => ticked.has(place.path)).map(place => place.label);
+        } else if (mode === "full") {
+            names = (places || []).map(place => place.label);
+        } else if (mode === "custom") {
+            names = (customFolders || []).map(shortFolder);
+        } else {
+            return "";
+        }
+        return names.length > 0 ? names.join(", ") : none;
+    }
+
+    function lastPart(path) {
+        const parts = String(path).split(/[\\/]/).filter(part => part !== "");
+        return parts.length > 0 ? parts[parts.length - 1] : String(path);
+    }
+
+    // One finding as plain data for a result row: what the list shows (name,
+    // first reason, place, score, verdict) and what the open row shows (every
+    // reason, the full path, the SHA-256). `verdict` is "bad" for Malicious and
+    // "sus" for anything else, which is how the page picks the icon and colour.
+    function findingRowModel(finding, places) {
+        const result = finding.result || {};
+        const place = placeOf(finding, Array.isArray(places) ? places : []);
+        const reasons = (result.contributions || []).map(contribution => S().reasonText(contribution.reason));
+        return {
+            key: finding.path,
+            name: result.file_name || lastPart(finding.path),
+            firstReason: reasons.length > 0 ? reasons[0] : "",
+            place: place ? place.label : "",
+            score: result.score,
+            verdict: result.verdict === "Malicious" ? "bad" : "sus",
+            reasons,
+            path: finding.path,
+            sha256: result.sha256 || "",
+        };
+    }
+
+    // The order the list shows: malicious first, then suspicious, each highest
+    // score first and then by path.
+    function orderedFindings(findings) {
+        const groups = S().splitFindings(findings);
+        return [...groups.malicious, ...groups.suspicious];
+    }
+
     function viewFromHash(hash) {
         if (typeof hash !== "string") {
             return "scan";
@@ -263,6 +332,7 @@
 
     root.ViewModel = {
         numberWord, checkedText, summarySentence, placeChips, filterFindings,
-        viewFromHash, hashForView, scanRequest,
+        viewFromHash, hashForView, scanRequest, shortFolder, targetsText,
+        findingRowModel, orderedFindings,
     };
 })(window);

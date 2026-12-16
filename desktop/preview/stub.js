@@ -14,6 +14,9 @@
     let keySaved = false;
     let finishScan = null;
     const handlers = {};
+    const FOLDERS = ["C:\\Users\\Meera\\Pictures", "D:\\Work", "C:\\Users\\Meera\\Videos"];
+    const FILE = "C:\\Users\\Meera\\Downloads\\invoice_Q3_2026.pdf.exe";
+    let nextFolder = 0;
 
     const emit = (name, payload) => (handlers[name] || []).forEach(fn => fn({ payload }));
 
@@ -27,6 +30,9 @@
     }
 
     function scan() {
+        if (flags.has("scan-error")) {
+            return Promise.reject("A scan is already running.");
+        }
         progress();
         if (flags.has("scanning")) {
             return new Promise(resolve => { finishScan = resolve; });
@@ -35,12 +41,12 @@
     }
 
     const commands = {
-        scan_file_cmd: async args => ({ ...F.FINDINGS[0].result, file_name: String(args.path).split(/[\\/]/).pop() }),
+        scan_file_cmd: async args => F.fileResult(flags, args.path),
         scan_folder_cmd: scan,
         scan_selected_cmd: scan,
         scan_quick_cmd: scan,
         scan_full_cmd: scan,
-        scan_places_cmd: async () => F.places(),
+        scan_places_cmd: async () => F.places(flags),
         cancel_scan_cmd: async () => {
             const running = finishScan !== null;
             if (running) {
@@ -94,7 +100,8 @@
             },
         },
         dialog: {
-            open: async options => (options && options.directory ? "C:\\Users\\Meera\\Downloads" : "C:\\Users\\Meera\\Downloads\\invoice_Q3_2026.pdf.exe"),
+            // A different folder each time, so Custom can hold several; one file.
+            open: async options => (options && options.directory ? FOLDERS[nextFolder++ % FOLDERS.length] : FILE),
             confirm: async () => true,
         },
     };
