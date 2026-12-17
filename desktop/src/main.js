@@ -58,6 +58,7 @@ syncBtn.addEventListener("click", async () => {
     } finally {
         syncing = false;
         refreshControls();
+        scanScreen.refreshStatus();
     }
 });
 
