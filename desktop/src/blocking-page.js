@@ -10,12 +10,72 @@
         const enableButton = el("bl-enable");
         const statusLine = el("bl-status");
         const blockButton = el("bl-block");
+        const domainInput = el("bl-domain");
+        const count = el("bl-count");
+        const list = el("bl-list");
+
+        // Each call sends the helper the whole list, so they run one at a time
+        // or an older list could arrive last.
+        const queue = [];
+        const pending = new Set(); // domains waiting to be unblocked
         let busy = false;
+        let failed = false; // something in this run failed: keep its message
+        let domains = [];
+        let loaded = false;
 
         const say = (text, failed) => root.Icons.message(doc, statusLine, text, failed);
 
         function controls() {
             enableButton.disabled = busy;
+            blockButton.disabled = busy;
+        }
+
+        function rowButtons() {
+            return Array.from(list.querySelectorAll("[data-unblock]"));
+        }
+
+        function row(domain) {
+            const item = doc.createElement("li");
+            item.className = "domain";
+            const name = doc.createElement("span");
+            name.textContent = domain;
+            name.className = "dname";
+            const button = doc.createElement("button");
+            button.setAttribute("type", "button");
+            button.setAttribute("data-unblock", domain);
+            button.setAttribute("aria-label", `Unblock ${domain}`);
+            button.className = "lk";
+            button.textContent = "Unblock";
+            button.disabled = pending.has(domain);
+            button.addEventListener("click", () => unblock(domain));
+            item.append(name, button);
+            return item;
+        }
+
+        // Redrawing replaces the buttons, so put focus back if it was on one.
+        function drawList() {
+            const active = doc.activeElement;
+            const held = active && active.getAttribute ? active.getAttribute("data-unblock") : null;
+            list.replaceChildren(...domains.map(row));
+            count.textContent = domains.length > 0 ? `Blocked domains, ${domains.length}` : "";
+            count.hidden = domains.length === 0;
+            if (held !== null) {
+                (rowButtons().find(b => b.getAttribute("data-unblock") === held) || domainInput).focus();
+            }
+        }
+
+        async function loadList() {
+            try {
+                domains = await invoke("list_blocked_domains_cmd");
+                loaded = true;
+                drawList();
+            } catch (err) {
+                env.log("failed to load blocked domains:", err);
+                if (!loaded) {
+                    count.textContent = "The blocked list could not be loaded.";
+                    count.hidden = false;
+                }
+            }
         }
 
         async function loadPanel() {
@@ -31,28 +91,102 @@
             blockButton.className = panel.showEnable ? "btn2" : "";
         }
 
-        async function enable() {
+        async function drain() {
             if (busy) return;
             busy = true;
+            failed = false;
             controls();
-            say("Waiting for your approval\u2026");
-            try {
-                await invoke("enable_blocking_cmd");
-                say("");
-                await loadPanel();
-            } catch (err) {
-                // The text says whether it was declined, refused or timed out.
-                say(String(err), true);
+            while (queue.length > 0) {
+                await queue.shift()();
             }
             busy = false;
             controls();
         }
 
+        function progress(text) {
+            if (!failed) say(text);
+        }
+
+        function fail(text) {
+            if (!failed) say(text, true);
+            failed = true;
+        }
+
+        function enable() {
+            if (busy) return;
+            queue.push(async () => {
+                say("Waiting for your approval\u2026");
+                try {
+                    await invoke("enable_blocking_cmd");
+                    progress("");
+                    await loadPanel();
+                } catch (err) {
+                    // The text says whether it was declined, refused or timed out.
+                    fail(String(err));
+                }
+            });
+            drain();
+        }
+
+        function block() {
+            const domain = domainInput.value.trim();
+            if (busy || !domain) return;
+            queue.push(async () => {
+                say(`Blocking ${domain}\u2026`);
+                try {
+                    await invoke("block_domain_cmd", { domain, reason: null });
+                    say(`Blocked ${domain}`);
+                    domainInput.value = "";
+                    await loadList();
+                } catch (err) {
+                    fail(root.ScanView.domainFailureText("block", domain, err));
+                    await loadPanel();
+                }
+            });
+            drain();
+        }
+
+        // Always accepted, even while something else runs: it waits its turn.
+        function unblock(domain) {
+            if (pending.has(domain)) return;
+            pending.add(domain);
+            const buttons = rowButtons();
+            const at = buttons.findIndex(b => b.getAttribute("data-unblock") === domain);
+            const free = b => !pending.has(b.getAttribute("data-unblock"));
+            const next = buttons.slice(at + 1).find(free) || buttons.slice(0, at).reverse().find(free);
+            if (buttons[at]) buttons[at].disabled = true;
+            (next || domainInput).focus();
+            queue.push(async () => {
+                progress(`Unblocking ${domain}\u2026`);
+                try {
+                    await invoke("unblock_domain_cmd", { domain });
+                    pending.delete(domain);
+                    progress(`Unblocked ${domain}`);
+                    await loadList();
+                } catch (err) {
+                    pending.delete(domain);
+                    fail(root.ScanView.domainFailureText("unblock", domain, err));
+                    // With no helper the rest would only fail and roll back.
+                    if (String(err).startsWith("helper-unreachable:")) {
+                        queue.length = 0;
+                        pending.clear();
+                    }
+                    await loadList();
+                    await loadPanel();
+                }
+            });
+            drain();
+        }
+
         enableButton.addEventListener("click", enable);
+        blockButton.addEventListener("click", block);
+        domainInput.addEventListener("keydown", event => {
+            if (event.key === "Enter") block();
+        });
         enableButton.hidden = true;
         lead.textContent = "Checking site blocking\u2026";
 
-        return { ready: loadPanel() };
+        return { ready: Promise.all([loadPanel(), loadList()]) };
     }
 
     root.BlockingPage = { start };

@@ -59,3 +59,101 @@ test("a declined Enable shows the backend text in the status line and keeps the 
     assert.match(els["bl-lead"].textContent, /^Site blocking is off\./);
     assert.equal(els["bl-enable"].hidden, false);
 });
+
+const rows = els => els["bl-list"].querySelectorAll(".dname").map(n => n.textContent);
+const unblock = (els, domain) => els["bl-list"].querySelectorAll("[data-unblock]").find(b => b.getAttribute("data-unblock") === domain);
+const domainsSent = sent => sent("unblock_domain_cmd").map(c => c[1].domain);
+
+test("the list shows the count, and each Unblock names its domain", async () => {
+    const { els, api } = open();
+    await api.ready;
+    assert.equal(els["bl-count"].textContent, "Blocked domains, 3");
+    assert.deepEqual(rows(els), ["a.example", "b.example", "c.example"]);
+    assert.equal(unblock(els, "a.example").getAttribute("aria-label"), "Unblock a.example");
+});
+
+test("an empty list has no count; a list that cannot load says so", async () => {
+    const none = open({ list_blocked_domains_cmd: [] });
+    await none.api.ready;
+    assert.equal(none.els["bl-count"].hidden, true);
+    const bad = open({ list_blocked_domains_cmd: () => { throw "locked"; } });
+    await bad.api.ready;
+    assert.equal(bad.els["bl-count"].textContent, "The blocked list could not be loaded.");
+});
+
+test("Block trims, sends once on repeated Enter, and clears the field", async () => {
+    const run = deferred();
+    const { els, api, sent } = open({ block_domain_cmd: () => run.promise });
+    await api.ready;
+    els["bl-domain"].value = "  x.example ";
+    els["bl-domain"].dispatch("keydown", { key: "Enter" });
+    els["bl-domain"].dispatch("keydown", { key: "Enter" });
+    run.resolve(null);
+    await tick();
+    assert.equal(sent("block_domain_cmd").length, 1);
+    assert.equal(sent("block_domain_cmd")[0][1].domain, "x.example");
+    assert.equal(sent("block_domain_cmd")[0][1].reason, null);
+    assert.equal(els["bl-domain"].value, "");
+    assert.equal(els["bl-status"].textContent, "Blocked x.example");
+});
+
+test("a failed Block keeps the text and explains a stopped helper", async () => {
+    const { els, api, sent } = open({ block_domain_cmd: () => { throw "helper-unreachable: no pipe"; } });
+    await api.ready;
+    els["bl-domain"].value = "x.example";
+    els["bl-block"].click();
+    await tick();
+    assert.equal(els["bl-domain"].value, "x.example");
+    assert.equal(els["bl-status"].textContent, "Site blocking is off: the privileged helper is not running.");
+    assert.equal(sent("helper_status_cmd").length, 2);
+});
+
+test("three quick Unblock clicks run one at a time, in click order", async () => {
+    const runs = [];
+    const { els, api, sent } = open({ unblock_domain_cmd: () => { const d = deferred(); runs.push(d); return d.promise; } });
+    await api.ready;
+    for (const d of ["b.example", "a.example", "c.example"]) unblock(els, d).click();
+    unblock(els, "b.example").click();
+    assert.equal(sent("unblock_domain_cmd").length, 1);
+    assert.equal(els["bl-block"].disabled, true);
+    assert.equal(unblock(els, "c.example").disabled, true);
+    for (let i = 0; i < 3; i += 1) { runs[i].resolve(null); await tick(); }
+    assert.deepEqual(domainsSent(sent), ["b.example", "a.example", "c.example"]);
+    assert.equal(els["bl-block"].disabled, false);
+});
+
+test("one failed Unblock does not stop the rest, and its message stays", async () => {
+    const { els, api, sent } = open({ unblock_domain_cmd: ({ domain }) => { if (domain === "a.example") throw "denied"; } });
+    await api.ready;
+    unblock(els, "a.example").click();
+    unblock(els, "b.example").click();
+    await tick();
+    assert.deepEqual(domainsSent(sent), ["a.example", "b.example"]);
+    assert.equal(els["bl-status"].textContent, "Failed to unblock a.example: denied");
+});
+
+test("an unreachable helper drops the queued Unblocks and frees their buttons", async () => {
+    const { els, api, sent } = open({ unblock_domain_cmd: () => { throw "helper-unreachable: gone"; } });
+    await api.ready;
+    unblock(els, "a.example").click();
+    unblock(els, "b.example").click();
+    await tick();
+    assert.deepEqual(domainsSent(sent), ["a.example"]);
+    assert.equal(unblock(els, "b.example").disabled, false);
+});
+
+test("focus moves to the next free Unblock, then the field", async () => {
+    const run = deferred();
+    const { doc, els, api } = open({ unblock_domain_cmd: () => run.promise, list_blocked_domains_cmd: ["a.example", "b.example"] });
+    await api.ready;
+    unblock(els, "a.example").click();
+    assert.equal(doc.activeElement, unblock(els, "b.example"));
+    unblock(els, "b.example").click();
+    assert.equal(doc.activeElement, els["bl-domain"]);
+});
+
+test("a domain with markup in it is shown as text", async () => {
+    const { els, api } = open({ list_blocked_domains_cmd: ["<b>x</b>"] });
+    await api.ready;
+    assert.deepEqual(rows(els), ["<b>x</b>"]);
+});
