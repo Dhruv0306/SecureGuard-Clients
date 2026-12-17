@@ -109,7 +109,7 @@ button.rm { color: var(--muted); }
 /* Buttons, status lines and the Signatures view. */
 .act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.9rem 0 0.4rem; }
 .act input { flex: 1; min-width: 12rem; max-width: 30rem; }
-#sg-sync { margin: 0; }
+#sg-sync { display: inline-flex; align-items: center; gap: 0.5rem; }
 button.btn2 { background: transparent; color: var(--accent); }
 button.lk { height: auto; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .msg { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }

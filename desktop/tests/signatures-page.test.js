@@ -124,3 +124,10 @@ test("during a sync the key controls do nothing; during a scan they still work",
     assert.equal(els["sg-key"].disabled, true);
     assert.equal(sent("save_auth_key_cmd").length + sent("clear_auth_key_cmd").length, 0);
 });
+
+test("the Sync button carries the refresh icon and keeps its label", async () => {
+    const { els, api } = open();
+    await api.ready;
+    assert.equal(els["sg-sync"].querySelectorAll("svg").length, 1);
+    assert.equal(els["sg-sync"].textContent, "Sync signatures");
+});

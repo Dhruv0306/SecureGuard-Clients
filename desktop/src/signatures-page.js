@@ -101,6 +101,9 @@
             changeKey("clear_auth_key_cmd", undefined, "Could not remove the key");
         });
         removeButton.hidden = true;
+        const syncLabel = doc.createElement("span");
+        syncLabel.textContent = "Sync signatures";
+        syncButton.replaceChildren(root.Icons.icon(doc, "refresh", 16), syncLabel);
         syncButton.addEventListener("click", sync);
         lead.textContent = "Loading signature status\u2026";
 
