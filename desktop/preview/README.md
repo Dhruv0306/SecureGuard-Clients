@@ -37,6 +37,10 @@ return is set by flags in `?state=`, separated by commas, for example
 | `sync-failed` | Sync reports one failed feed |
 | `sync-cooldown` | Sync says to wait before the next fetch |
 | `first-run` | No signatures yet and never checked |
+| `history-empty` | History has no saved results |
+| `enable-fails` | Enable site blocking is declined |
+| `enable-unavailable` | Approval cannot be obtained |
+| `block-fails` | Block fails because the helper is not running |
 
 The folder dialog answers a different folder each time (Pictures, Work, Videos, then round again) and
 the file dialog answers one file, so Custom can hold several folders.

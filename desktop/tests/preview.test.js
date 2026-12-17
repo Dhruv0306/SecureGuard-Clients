@@ -180,7 +180,7 @@ test("the loader takes the page and its script list from ../src/index.html, so i
 test("the README names the flags the stand-in understands", () => {
     const readme = text("../preview/README.md");
     const stub = text("../preview/stub.js");
-    const flags = ["results", "clean", "stopped", "scanning", "scan-error", "no-places", "file-clean", "file-suspicious", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run"];
+    const flags = ["results", "clean", "stopped", "scanning", "scan-error", "no-places", "file-clean", "file-suspicious", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run", "history-empty", "enable-fails", "enable-unavailable", "block-fails"];
     for (const flag of flags) {
         assert.ok(readme.includes(`\`${flag}\``), `README does not mention ${flag}`);
     }
@@ -228,4 +228,15 @@ test("the folder dialog answers a different folder each time, and the file dialo
     for (let i = 0; i < 8; i += 1) many.add(await dialog.open({ directory: true }));
     assert.ok(many.size >= 3, "it cycles through several folders");
     assert.match(await dialog.open({ directory: false, multiple: false }), /\.exe$/);
+});
+
+test("the flags for the three views change what the stand-in answers", async () => {
+    const call = (flag, command) => load(`?state=${flag}`).__TAURI__.core.invoke(command, { domain: "a.example" });
+    assert.equal(plain(await call("history-empty", "recent_scans_cmd")).length, 0);
+    await assert.rejects(() => call("enable-fails", "enable_blocking_cmd"), /cancelled/);
+    await assert.rejects(() => call("enable-unavailable", "enable_blocking_cmd"), /could not be obtained/);
+    await assert.rejects(() => call("block-fails", "block_domain_cmd"), /helper-unreachable:/);
+    const rows = plain(await call("results", "recent_scans_cmd"));
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every(r => r.sha256.length === 64));
 });

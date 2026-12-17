@@ -11,7 +11,7 @@
         path,
         result: {
             file_name: name,
-            sha256: "9f3a41e07c20d5b81a64f3e9c0127d8b5e6a90f1b3c47d2e8a15f06c9b7c71e".slice(0, 60) + String(score).padStart(4, "0"),
+            sha256: "9f3a41e07c20d5b81a64f3e9c0127d8b5e6a90f1b3c47d2e8a15f06c9b7c71e0".slice(0, 60) + String(score).padStart(4, "0"),
             verdict,
             score,
             threat_type: null,
@@ -49,10 +49,13 @@
         };
     }
 
-    const recent = () => [
+    const hash = seed => seed.repeat(8).slice(0, 64);
+    const clean = (file_name, seed, score) => ({ file_name, sha256: hash(seed), verdict: "Clean", score, threat_type: null, contributions: [] });
+    const recent = flags => flags && flags.has("history-empty") ? [] : [
         ...FINDINGS.map(f => ({ ...f.result, contributions: [] })),
-        { file_name: "setup_v4.2.1.exe", sha256: "d41a07c3", verdict: "Clean", score: 3, threat_type: null, contributions: [] },
-        { file_name: "budget-2026.xlsx", sha256: "7c19b04e", verdict: "Clean", score: 1, threat_type: null, contributions: [] },
+        clean("setup_v4.2.1.exe", "d41a07c3", 3),
+        clean("budget-2026.xlsx", "7c19b04e", 1),
+        clean("photo_0412.jpg", "a83e5d71", 0),
     ];
 
     const quickPlaces = () => [["Downloads", "C:\\Users\\Meera\\Downloads"], ["Desktop", "C:\\Users\\Meera\\Desktop"],

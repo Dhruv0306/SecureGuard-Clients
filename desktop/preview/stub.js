@@ -3,7 +3,8 @@
 // return is chosen by flags in the address: ?state=results,blocking-on. The
 // flags are results (default), clean, stopped, scanning (a scan that runs until
 // cancelled), blocking-on, blocking-unsupported, key-saved, key-env,
-// sync-failed, sync-cooldown and first-run. The view is picked by the page's
+// sync-failed, sync-cooldown, first-run,
+// history-empty, enable-fails, enable-unavailable and block-fails. The view is picked by the page's
 // own hash, for example #history.
 
 (function (root) {
@@ -56,7 +57,7 @@
             return running;
         },
         exit_app_cmd: async () => null,
-        recent_scans_cmd: async () => F.recent(),
+        recent_scans_cmd: async () => F.recent(flags),
         sync_signatures_cmd: async () => F.sync(flags),
         signature_status_cmd: async () => F.signatureStatus(flags),
         auth_key_status_cmd: async () => F.keyStatus(flags, keySaved),
@@ -69,6 +70,7 @@
             return F.keyStatus(new Set(), false);
         },
         block_domain_cmd: async args => {
+            if (flags.has("block-fails")) throw "helper-unreachable: preview";
             const name = String(args.domain).trim().toLowerCase();
             if (name && !domains.includes(name)) domains = [...domains, name];
             return null;
@@ -80,6 +82,11 @@
         list_blocked_domains_cmd: async () => domains.slice(),
         helper_status_cmd: async () => F.helper(flags),
         enable_blocking_cmd: async () => {
+            if (flags.has("enable-fails")) throw "Approval was cancelled, so site blocking was not turned on.";
+            if (flags.has("enable-unavailable")) {
+                throw "Administrator approval could not be obtained. Your account may not be allowed to approve it, " +
+                    "or the desktop has no authentication agent running.";
+            }
             flags.add("blocking-on");
             return null;
         },
