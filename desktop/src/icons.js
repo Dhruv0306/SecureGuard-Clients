@@ -34,5 +34,13 @@
         return svg;
     }
 
-    root.Icons = { icon };
+    // A status line: plain text, or the error style with its icon.
+    function message(doc, el, value, failed) {
+        const text = doc.createElement("span");
+        text.textContent = value;
+        el.className = failed ? "msg err" : "msg";
+        el.replaceChildren(...(failed ? [icon(doc, "bad", 17), text] : [text]));
+    }
+
+    root.Icons = { icon, message };
 })(window);
