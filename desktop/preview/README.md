@@ -26,6 +26,10 @@ return is set by flags in `?state=`, separated by commas, for example
 | `clean` | A scan finds nothing |
 | `stopped` | A scan ends early with three findings |
 | `scanning` | A scan reports progress and runs until Cancel |
+| `scan-error` | Every scan fails with "A scan is already running." |
+| `no-places` | The folder lists are empty |
+| `file-clean` | Checking one file answers Clean |
+| `file-suspicious` | Checking one file answers Worth a look (the default is Likely malicious) |
 | `blocking-on` | The helper is running |
 | `blocking-unsupported` | Site blocking is not available here |
 | `key-saved` | A key is saved |
@@ -33,6 +37,9 @@ return is set by flags in `?state=`, separated by commas, for example
 | `sync-failed` | Sync reports one failed feed |
 | `sync-cooldown` | Sync says to wait before the next fetch |
 | `first-run` | No signatures yet and never checked |
+
+The folder dialog answers a different folder each time (Pictures, Work, Videos, then round again) and
+the file dialog answers one file, so Custom can hold several folders.
 
 Blocking a domain, unblocking one, saving or removing the key, and Enable site blocking all work
 against the sample data and reset on reload.
