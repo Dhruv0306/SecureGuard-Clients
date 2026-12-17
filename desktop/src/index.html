@@ -49,26 +49,20 @@
                 <ul id="hv-list"></ul>
             </section>
 
-            <section data-view="blocking" id="domain-block-section">
-                <h1>Blocked domains</h1>
-                <p class="hint">
-                    The privileged helper is the only process that writes the hosts file.
-                </p>
-                <div class="helper-row">
-                    <span id="helper-status">Checking site blocking&hellip;</span>
-                    <button id="enable-helper-btn" hidden>Enable site blocking</button>
+            <section data-view="blocking">
+                <h1>Site blocking.</h1>
+                <p id="bl-lead" class="sub"></p>
+                <div class="act">
+                    <button type="button" id="bl-enable" hidden>Enable site blocking</button>
                 </div>
-                <div class="domain-input-row">
-                    <input
-                        id="domain-input"
-                        type="text"
-                        placeholder="malware.example.com"
-                        autocomplete="off"
-                    />
-                    <button id="block-domain-btn">Block</button>
+                <div class="act">
+                    <input id="bl-domain" type="text" placeholder="malware.example.com" aria-label="Domain to block" autocomplete="off" spellcheck="false" />
+                    <button type="button" id="bl-block">Block</button>
                 </div>
-                <span id="domain-status"></span>
-                <ul id="blocked-domains-list"></ul>
+                <p id="bl-status" class="msg" role="status"></p>
+                <h2 id="bl-count" class="key-title" hidden></h2>
+                <ul id="bl-list"></ul>
+                <p class="foot">The privileged helper is the only process that writes the hosts file.</p>
             </section>
 
             <section data-view="signatures">
@@ -99,6 +93,7 @@
     <script src="scan-controller.js"></script>
     <script src="history-page.js"></script>
     <script src="signatures-page.js"></script>
+    <script src="blocking-page.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

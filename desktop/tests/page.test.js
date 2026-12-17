@@ -81,7 +81,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -127,12 +127,24 @@ test("no source file of the page contains an em dash or an en dash", () => {
     }
 });
 
-test("the Site blocking view holds the helper status, the domain form and the blocked list", () => {
-    const ids = idsIn(viewBlock("blocking"));
-    for (const id of ["helper-status", "enable-helper-btn", "domain-input", "block-domain-btn", "domain-status", "blocked-domains-list"]) {
+test("the Site blocking view holds the status, the domain form, the list and the note", () => {
+    const block = viewBlock("blocking");
+    const ids = idsIn(block);
+    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
     }
-    assert.match(viewBlock("blocking"), /<h1>Blocked domains<\/h1>/);
+    assert.match(block, /<h1>Site blocking\.<\/h1>/);
+    assert.match(block, /only process that writes the hosts file\./);
+    assert.match(block, /id="bl-status"[^>]*role="status"/);
+    for (const name of ["domain", "dname", "foot"]) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
+    }
+});
+
+test("main.js only starts things: its one job with the commands is closing during a scan", () => {
+    const calls = [...main.matchAll(/invoke\("([a-z_]+)"/g)].map(m => m[1]);
+    assert.deepEqual(calls, ["cancel_scan_cmd", "exit_app_cmd"]);
+    assert.ok(!/innerHTML|getElementById/.test(main));
 });
 
 test("every view the sidebar links to exists in the page", () => {
@@ -147,9 +159,8 @@ test("the page links tokens.css then shell.css, and the old stylesheet is gone",
     assert.ok(!fs.existsSync(new URL("../src/style.css", import.meta.url)), "style.css is still there");
 });
 
-test("no escape sequence is written out as text in the page, and the checking text ends in an ellipsis", () => {
+test("no escape sequence is written out as text in the page", () => {
     assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
-    assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
 });
 
 // --- the new Scan screen's markup ---
