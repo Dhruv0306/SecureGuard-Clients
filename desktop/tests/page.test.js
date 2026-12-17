@@ -13,9 +13,12 @@ const main = read("main.js");
 
 const idsIn = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 
-test("every element main.js looks up by id is in the page exactly once", () => {
-    const wanted = [...main.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
-    assert.ok(wanted.length >= 12, "main.js looks up few ids: has the lookup style changed?");
+// Only the scripts the page loads: a new script may exist before its markup.
+const loaded = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+
+test("every element a loaded script looks up by id is in the page exactly once", () => {
+    const wanted = loaded.flatMap(file => [...read(file).matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]));
+    assert.ok(wanted.length > 0, "no script looks up an id: has the lookup style changed?");
     const present = idsIn(page);
     for (const id of new Set(wanted)) {
         const times = present.filter(p => p === id).length;
