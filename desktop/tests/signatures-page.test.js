@@ -77,3 +77,50 @@ test("no sync starts while a scan runs", async () => {
     assert.equal(sent("sync_signatures_cmd").length, 0);
     assert.equal(els["sg-sync"].disabled, true);
 });
+
+const SAVED = { source: "settings", configured: true, saved: true };
+
+test("Save sends the key once, empties the field at once and offers Remove", async () => {
+    const run = deferred();
+    const { els, api, sent } = open({ save_auth_key_cmd: () => run.promise });
+    await api.ready;
+    assert.equal(els["sg-remove"].hidden, true);
+    els["sg-key"].value = "secret";
+    els["sg-key"].dispatch("keydown", { key: "Enter" });
+    els["sg-key"].dispatch("keydown", { key: "Enter" });
+    assert.equal(els["sg-key"].value, "");
+    assert.equal(els["sg-sync"].disabled, true);
+    run.resolve(SAVED);
+    await tick();
+    assert.equal(sent("save_auth_key_cmd").length, 1);
+    assert.equal(sent("save_auth_key_cmd")[0][1].key, "secret");
+    assert.equal(els["sg-key-status"].textContent, "Key saved.");
+    assert.equal(els["sg-remove"].hidden, false);
+});
+
+test("key failures keep their messages", async () => {
+    const boom = () => { throw "nope"; };
+    const { els, api } = open({ auth_key_status_cmd: boom, save_auth_key_cmd: boom, clear_auth_key_cmd: boom });
+    await api.ready;
+    assert.equal(els["sg-key-status"].textContent, "Key status unavailable: nope");
+    els["sg-save"].click();
+    await tick();
+    assert.equal(els["sg-key-status"].textContent, "Could not save the key: nope");
+    els["sg-remove"].click();
+    await tick();
+    assert.equal(els["sg-key-status"].textContent, "Could not remove the key: nope");
+});
+
+test("during a sync the key controls do nothing; during a scan they still work", async () => {
+    const run = deferred();
+    const { els, api, sent } = open({ sync_signatures_cmd: () => run.promise, save_auth_key_cmd: SAVED });
+    await api.ready;
+    api.setScanning(true);
+    assert.equal(els["sg-save"].disabled, false);
+    api.setScanning(false);
+    els["sg-sync"].click();
+    els["sg-save"].click();
+    els["sg-remove"].click();
+    assert.equal(els["sg-key"].disabled, true);
+    assert.equal(sent("save_auth_key_cmd").length + sent("clear_auth_key_cmd").length, 0);
+});
