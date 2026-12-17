@@ -81,7 +81,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -98,12 +98,18 @@ function viewBlock(name) {
     throw new Error(`the ${name} view is not closed`);
 }
 
-test("the Signatures view holds the sync button, its status and the key controls", () => {
-    const ids = idsIn(viewBlock("signatures"));
-    for (const id of ["sync-btn", "sync-status", "key-section", "key-input", "key-save-btn", "key-remove-btn", "key-status"]) {
+test("the Signatures view holds Sync and the key controls, with live status lines", () => {
+    const block = viewBlock("signatures");
+    const ids = idsIn(block);
+    for (const id of ["sg-lead", "sg-sync", "sg-result", "sg-key", "sg-save", "sg-remove", "sg-key-status"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Signatures view`);
     }
-    assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
+    assert.match(block, /<h1>Signatures\.<\/h1>/);
+    assert.match(block, /id="sg-key"[^>]*aria-label="abuse\.ch Auth-Key"/);
+    assert.equal([...block.matchAll(/role="status"/g)].length, 2);
+    for (const name of ["btn2", "lk", "msg", "key-title"]) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
+    }
 });
 
 test("the History view has its heading, the honest sentence, a status line and the list", () => {

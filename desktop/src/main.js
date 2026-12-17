@@ -13,13 +13,6 @@ const V = window.ScanView;
 // Shows the view named in the URL hash and follows it (nav.js).
 window.Nav.start(window);
 
-const syncBtn = document.getElementById("sync-btn");
-const syncStatus = document.getElementById("sync-status");
-const keySection = document.getElementById("key-section");
-const keyInput = document.getElementById("key-input");
-const keySaveBtn = document.getElementById("key-save-btn");
-const keyRemoveBtn = document.getElementById("key-remove-btn");
-const keyStatusEl = document.getElementById("key-status");
 const domainInput = document.getElementById("domain-input");
 const blockDomainBtn = document.getElementById("block-domain-btn");
 const domainStatus = document.getElementById("domain-status");
@@ -28,26 +21,7 @@ const helperStatusEl = document.getElementById("helper-status");
 const enableHelperBtn = document.getElementById("enable-helper-btn");
 
 const log = (...args) => console.error(...args);
-const history = window.HistoryPage.start({ doc: document, invoke, log });
-
-syncBtn.addEventListener("click", async () => {
-    // do_sync holds the database lock while it fetches, which would stall a
-    // scan's history write, so a scan and a sync never run together.
-    syncing = true;
-    refreshControls();
-    syncStatus.textContent = "Syncing\u2026";
-
-    try {
-        const result = await invoke("sync_signatures_cmd");
-        syncStatus.textContent = V.syncText(result);
-    } catch (err) {
-        syncStatus.textContent = `Sync failed: ${err}`;
-    } finally {
-        syncing = false;
-        refreshControls();
-        scanScreen.refreshStatus();
-    }
-});
+const historyPage = window.HistoryPage.start({ doc: document, invoke, log });
 
 refreshBlockedDomains();
 refreshHelperStatus();
@@ -157,78 +131,19 @@ domainInput.addEventListener("keydown", (event) => {
 
 // --- Folder, quick and full scan ---------------------------------------
 
-// One scan at a time (the Scan screen enforces it), and never together with a
-// sync: refreshControls tells the screen when a sync runs and counts a running
-// scan as busy (see the sync handler).
-let syncing = false;
-let scanScreen = null; // the Scan screen (scan-controller.js), started at the end
-let keyBusy = false;
-
-function refreshControls() {
-    const busy = syncing || (scanScreen !== null && scanScreen.isScanning());
-    if (scanScreen !== null) {
-        scanScreen.setBusy(syncing);
-    }
-    syncBtn.disabled = busy || keyBusy;
-    for (const control of [keyInput, keySaveBtn, keyRemoveBtn]) {
-        control.disabled = syncing || keyBusy;
-    }
-}
-
-function showKeyStatus(status) {
-    keyStatusEl.textContent = V.keyStatusText(status);
-    keyRemoveBtn.classList.toggle("hidden", !(status && status.saved));
-}
-
-async function loadKeyStatus() {
-    try {
-        const status = await invoke("auth_key_status_cmd");
-        showKeyStatus(status);
-        keySection.open = !status.configured;
-    } catch (err) {
-        keyStatusEl.textContent = `Key status unavailable: ${err}`;
-        keySection.open = true;
-    }
-}
-
-keySaveBtn.addEventListener("click", async () => {
-    // The text leaves the page at once: it is sent once and not kept here.
-    const key = keyInput.value;
-    keyInput.value = "";
-    keyBusy = true;
-    refreshControls();
-    try {
-        showKeyStatus(await invoke("save_auth_key_cmd", { key }));
-        syncStatus.textContent = "";
-    } catch (err) {
-        keyStatusEl.textContent = `Could not save the key: ${err}`;
-    } finally {
-        keyBusy = false;
-        refreshControls();
-    }
+// The database is locked while a sync fetches, so a scan and a sync never run
+// together: each screen is told when the other one is running.
+let scanScreen = null; // started below, before anything can click Sync
+const signatures = window.SignaturesPage.start({
+    doc: document,
+    invoke,
+    now: () => new Date(),
+    log,
+    onSyncChange: busy => {
+        scanScreen.setBusy(busy);
+        if (!busy) scanScreen.refreshStatus();
+    },
 });
-
-keyInput.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && !keySaveBtn.disabled) {
-        keySaveBtn.click();
-    }
-});
-
-keyRemoveBtn.addEventListener("click", async () => {
-    keyBusy = true;
-    refreshControls();
-    try {
-        showKeyStatus(await invoke("clear_auth_key_cmd"));
-        syncStatus.textContent = "";
-    } catch (err) {
-        keyStatusEl.textContent = `Could not remove the key: ${err}`;
-    } finally {
-        keyBusy = false;
-        refreshControls();
-    }
-});
-
-loadKeyStatus();
 
 scanScreen = window.ScanController.start({
     doc: document,
@@ -236,8 +151,8 @@ scanScreen = window.ScanController.start({
     listen,
     dialog: { open, confirm },
     now: () => new Date(),
-    refreshHistory: history.refresh,
-    onScanChange: refreshControls,
+    refreshHistory: historyPage.refresh,
+    onScanChange: scanning => signatures.setScanning(scanning),
     log,
 });
 

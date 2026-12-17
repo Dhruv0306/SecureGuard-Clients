@@ -35,7 +35,6 @@ button:disabled { opacity: 0.5; cursor: default; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
 input[type="checkbox"] { accent-color: var(--accent); }
 .checkbox { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); }
-details > summary { cursor: pointer; font-weight: 600; }
 
 .scan-controls, .domain-input-row, .helper-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
 .domain-input-row input { flex: 1; min-width: 12rem; max-width: 30rem; }
@@ -117,3 +116,14 @@ button.rm { color: var(--muted); }
 .hist.bad svg, .hist.bad .score { color: var(--bad); }
 .hist.sus svg, .hist.sus .score { color: var(--sus); }
 .hist.ok svg, .hist.ok .score { color: var(--ok); }
+
+/* Buttons, status lines and the Signatures view. */
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.9rem 0 0.4rem; }
+.act input { flex: 1; min-width: 12rem; max-width: 30rem; }
+#sg-sync { margin: 0; }
+button.btn2 { background: transparent; color: var(--accent); }
+button.lk { height: auto; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
+.msg { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
+.msg.err { color: var(--ink); }
+.msg svg { flex: none; color: var(--bad); }
+h2.key-title { margin-top: 1.4rem; font-size: 0.8125rem; color: var(--muted); }

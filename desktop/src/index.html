@@ -72,32 +72,20 @@
             </section>
 
             <section data-view="signatures">
-                <h1>Signatures</h1>
-                <div class="scan-controls">
-                    <button id="sync-btn">Sync signatures</button>
-                    <span id="sync-status"></span>
+                <h1>Signatures.</h1>
+                <p id="sg-lead" class="sub"></p>
+                <div class="act">
+                    <button type="button" id="sg-sync">Sync signatures</button>
                 </div>
-
-                <details id="key-section">
-                    <summary>abuse.ch Auth-Key (needed for Sync)</summary>
-                    <p class="hint">
-                        The key is free: make an account at auth.abuse.ch and copy the key from there.
-                        It is kept on this computer in the app's data folder, not encrypted.
-                    </p>
-                    <div class="domain-input-row">
-                        <input
-                            id="key-input"
-                            type="password"
-                            placeholder="Paste the key"
-                            aria-label="abuse.ch Auth-Key"
-                            autocomplete="off"
-                            spellcheck="false"
-                        />
-                        <button id="key-save-btn">Save key</button>
-                        <button id="key-remove-btn" class="hidden">Remove saved key</button>
-                    </div>
-                    <div id="key-status" class="hint" aria-live="polite"></div>
-                </details>
+                <p id="sg-result" class="msg" role="status"></p>
+                <h2 class="key-title">abuse.ch Auth-Key (needed for Sync)</h2>
+                <p class="hint">The key is free: make an account at auth.abuse.ch and copy the key from there. It is kept on this computer in the app's data folder, not encrypted.</p>
+                <div class="act">
+                    <input id="sg-key" type="password" placeholder="Paste the key" aria-label="abuse.ch Auth-Key" autocomplete="off" spellcheck="false" />
+                    <button type="button" id="sg-save" class="btn2">Save key</button>
+                    <button type="button" id="sg-remove" class="lk" hidden>Remove saved key</button>
+                </div>
+                <p id="sg-key-status" class="hint" role="status"></p>
             </section>
         </main>
     </div>
@@ -110,6 +98,7 @@
     <script src="scan-screen.js"></script>
     <script src="scan-controller.js"></script>
     <script src="history-page.js"></script>
+    <script src="signatures-page.js"></script>
     <script src="main.js"></script>
 </body>
 </html>
