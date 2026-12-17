@@ -10,7 +10,7 @@ import { scanPage, fakeInvoke, tick, QUICK, FULL } from "./scan-page.js";
 
 const context = {};
 context.window = context;
-for (const file of ["scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
+for (const file of ["icons.js", "scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
     vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
 }
 const Controller = context.ScanController;
