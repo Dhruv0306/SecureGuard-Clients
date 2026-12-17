@@ -101,8 +101,8 @@ jobs:
             wget \
             file
 
-      - name: Install Rust 1.93
-        uses: dtolnay/rust-toolchain@1.93
+      - name: Install Rust 1.94
+        uses: dtolnay/rust-toolchain@1.94
 
       - name: Cache cargo registry and build artifacts
         uses: actions/cache@v6
