@@ -71,7 +71,9 @@
                 drawList();
             } catch (err) {
                 env.log("failed to load blocked domains:", err);
-                if (!loaded) {
+                if (loaded) {
+                    drawList(); // keep the old rows, with their buttons up to date
+                } else {
                     count.textContent = "The blocked list could not be loaded.";
                     count.hidden = false;
                 }

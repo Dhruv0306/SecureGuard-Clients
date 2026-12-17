@@ -157,3 +157,15 @@ test("a domain with markup in it is shown as text", async () => {
     await api.ready;
     assert.deepEqual(rows(els), ["<b>x</b>"]);
 });
+
+test("a failed Unblock frees its button even when the list cannot be reloaded", async () => {
+    let lists = 0;
+    const { els, api } = open({
+        list_blocked_domains_cmd: () => { if (lists++ > 0) throw "locked"; return ["a.example"]; },
+        unblock_domain_cmd: () => { throw "denied"; },
+    });
+    await api.ready;
+    unblock(els, "a.example").click();
+    await tick();
+    assert.equal(unblock(els, "a.example").disabled, false);
+});
