@@ -291,6 +291,24 @@
         return [...groups.malicious, ...groups.suspicious];
     }
 
+    // The first eight and last six characters; a short hash is shown whole.
+    function shortHash(sha) {
+        const text = typeof sha === "string" ? sha : "";
+        return text.length > 15 ? `${text.slice(0, 8)}${ELLIPSIS}${text.slice(-6)}` : text;
+    }
+
+    const VERDICTS = {
+        Malicious: ["bad", "Likely malicious"],
+        Suspicious: ["sus", "Worth a look"],
+        Clean: ["ok", "Clean"],
+    };
+
+    // One saved result as plain data for a History row.
+    function historyRowModel(scan) {
+        const [kind, word] = VERDICTS[scan.verdict] || ["sus", "Checked"];
+        return { name: scan.file_name, hash: shortHash(scan.sha256), kind, word, score: scan.score };
+    }
+
     function viewFromHash(hash) {
         if (typeof hash !== "string") {
             return "scan";
@@ -333,6 +351,6 @@
     root.ViewModel = {
         numberWord, checkedText, summarySentence, placeChips, filterFindings,
         viewFromHash, hashForView, scanRequest, shortFolder, targetsText,
-        findingRowModel, orderedFindings,
+        findingRowModel, orderedFindings, shortHash, historyRowModel,
     };
 })(window);

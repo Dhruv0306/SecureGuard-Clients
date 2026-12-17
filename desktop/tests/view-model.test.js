@@ -389,3 +389,17 @@ test("rows are ordered malicious first, then suspicious, each highest score firs
     assert.deepEqual(plain(M.orderedFindings(list).map(f => f.path)), ["C:\\c", "C:\\a", "C:\\b", "C:\\d"]);
     assert.deepEqual(plain(M.orderedFindings([])), []);
 });
+
+test("a long hash keeps eight and six characters; a short or missing one is left alone", () => {
+    const sha = "9f3a41e0" + "0".repeat(50) + "b7c71e";
+    assert.equal(context.ViewModel.shortHash(sha), "9f3a41e0\u2026b7c71e");
+    assert.equal(context.ViewModel.shortHash("d41a07c3"), "d41a07c3");
+    assert.equal(context.ViewModel.shortHash(undefined), "");
+});
+
+test("a history row has the verdict kind and word for each verdict, and a score of 0 stays", () => {
+    const row = verdict => context.ViewModel.historyRowModel({ file_name: "a", sha256: "ab", verdict, score: 0 });
+    assert.deepEqual(["Malicious", "Suspicious", "Clean", "Odd"].map(v => [row(v).kind, row(v).word]),
+        [["bad", "Likely malicious"], ["sus", "Worth a look"], ["ok", "Clean"], ["sus", "Checked"]]);
+    assert.equal(row("Clean").score, 0);
+});
