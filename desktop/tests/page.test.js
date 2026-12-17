@@ -15,7 +15,7 @@ const idsIn = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 
 test("every element main.js looks up by id is in the page exactly once", () => {
     const wanted = [...main.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
-    assert.ok(wanted.length > 30, "main.js looks up few ids: has the lookup style changed?");
+    assert.ok(wanted.length >= 12, "main.js looks up few ids: has the lookup style changed?");
     const present = idsIn(page);
     for (const id of new Set(wanted)) {
         const times = present.filter(p => p === id).length;
@@ -78,8 +78,9 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "main.js"]);
+    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
+    assert.match(main, /ScanController\.start\(/);
 });
 
 // The text of the <section data-view="name"> element, with its nested sections.
@@ -130,4 +131,77 @@ test("the page links tokens.css then shell.css, and the old stylesheet is gone",
 test("no escape sequence is written out as text in the page, and the checking text ends in an ellipsis", () => {
     assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
     assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
+});
+
+// --- the new Scan screen's markup ---
+
+const SCAN_IDS = ["sc-mode", "sc-targets", "sc-go", "sc-side", "sc-headline", "sc-lines", "sc-banner", "sc-progress",
+    "sc-chips", "sc-list", "sc-detail"];
+
+test("the new Scan screen's containers are each in the page once", () => {
+    const present = idsIn(page);
+    for (const id of SCAN_IDS) {
+        assert.equal(present.filter(p => p === id).length, 1, `#${id}`);
+    }
+});
+
+test("the toolbar controls and the sidebar block are each marked for the Scan view only", () => {
+    for (const id of ["sc-mode", "sc-targets", "sc-go", "sc-side"]) {
+        const tag = page.match(new RegExp(`<[a-z]+[^>]*\\sid="${id}"[^>]*>`));
+        assert.ok(tag, `#${id} is missing`);
+        assert.match(tag[0], /data-view-only="scan"/, `#${id} is not marked for the Scan view`);
+    }
+});
+
+test("the mode switch is a radio group of Quick, Full and Custom with names", () => {
+    const group = page.match(/<div[^>]*id="sc-mode"[^>]*>/)[0];
+    assert.match(group, /role="radiogroup"/);
+    assert.match(group, /aria-label="[^"]+"/);
+    const buttons = [...page.matchAll(/<button[^>]*data-mode="([a-z]+)"[^>]*>([^<]*)<\/button>/g)];
+    assert.deepEqual(buttons.map(b => b[1]), ["quick", "full", "custom"]);
+    assert.deepEqual(buttons.map(b => b[2].trim()), ["Quick", "Full", "Custom"]);
+    for (const b of buttons) {
+        assert.match(b[0], /role="radio"/);
+        assert.match(b[0], /aria-checked="(true|false)"/);
+    }
+});
+
+test("the result list is a list, and the sentence is announced politely", () => {
+    assert.match(page, /<ul[^>]*id="sc-list"/);
+    assert.match(page, /id="sc-lines"[^>]*aria-live="polite"|aria-live="polite"[^>]*id="sc-lines"/);
+    assert.match(page, /<h1[^>]*id="sc-headline"/);
+});
+
+test("shell.css has a rule for every class the Scan screen draws", () => {
+    const shell = read("shell.css");
+    const drawn = ["seg", "on", "off", "targets", "t", "go", "cancel", "side-block", "side-title", "pl", "ro", "n", "hint", "cb",
+        "rm", "add", "opt", "lnk", "locked", "sub", "chips", "chip", "bar", "row", "row-head", "main", "name", "reason", "place",
+        "score", "sr", "bad", "sus", "ok", "open", "k", "v", "lead", "verd", "word", "s", "why-title", "why-l", "det"];
+    for (const name of drawn) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(shell), `no rule for .${name}`);
+    }
+});
+
+test("the old Scan controls and results are gone from the page, and main.js no longer looks for them", () => {
+    const old = ["scan-folder-btn", "recursive-checkbox", "quick-scan-btn", "full-scan-btn", "cancel-scan-btn", "scan-progress",
+        "progress-text", "progress-dir", "scan-banner", "scan-summary", "summary-text", "skipped-text", "scan-results", "no-findings",
+        "malicious-heading", "malicious-list", "suspicious-group", "suspicious-summary", "suspicious-list", "pick-file-btn",
+        "picked-file", "verdict-panel", "verdict-badge", "verdict-details", "folder-scan-section", "scan-section"];
+    const present = idsIn(page);
+    for (const id of old) {
+        assert.ok(!present.includes(id), `#${id} is still in the page`);
+        assert.ok(!main.includes(`"${id}"`), `main.js still looks up #${id}`);
+    }
+});
+
+test("the sidebar's Add a folder and the check-a-file links are in the accent colour even though they are buttons", () => {
+    const shell = read("shell.css");
+    // A rule for `button.pl` (specificity 0,1,1) would otherwise beat `.add` (0,1,0).
+    assert.match(shell, /button\.add[^{]*\{[^}]*color:\s*var\(--accent\)/);
+    assert.match(shell, /button\.lnk[^{]*\{[^}]*color:\s*var\(--accent\)/);
+    assert.match(shell, /button\.rm[^{]*\{[^}]*color:\s*var\(--muted\)/, "the remove buttons are muted");
+});
+
+test("a hint in the sidebar lines up with the titles and rows around it", () => {
+    assert.match(read("shell.css"), /\.side-block \.hint\s*\{[^}]*padding:\s*0 0\.5rem/);
 });
