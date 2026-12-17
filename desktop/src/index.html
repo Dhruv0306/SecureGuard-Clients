@@ -42,9 +42,11 @@
                 </div>
             </section>
 
-            <section data-view="history" id="history-section">
-                <h1>Recent scans</h1>
-                <ul id="history-list"></ul>
+            <section data-view="history">
+                <h1>Recent files.</h1>
+                <p class="sub">The last 20 saved results, newest first. Folder scans save only the files they flag.</p>
+                <p id="hv-note" class="sub" role="status"></p>
+                <ul id="hv-list"></ul>
             </section>
 
             <section data-view="blocking" id="domain-block-section">
@@ -107,6 +109,7 @@
     <script src="scan-state.js"></script>
     <script src="scan-screen.js"></script>
     <script src="scan-controller.js"></script>
+    <script src="history-page.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

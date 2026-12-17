@@ -81,7 +81,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -106,9 +106,19 @@ test("the Signatures view holds the sync button, its status and the key controls
     assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
 });
 
-test("the History view holds the recent scans list", () => {
-    assert.ok(idsIn(viewBlock("history")).includes("history-list"));
-    assert.match(viewBlock("history"), /<h1>Recent scans<\/h1>/);
+test("the History view has its heading, the honest sentence, a status line and the list", () => {
+    const block = viewBlock("history");
+    assert.match(block, /<h1>Recent files\.<\/h1>/);
+    assert.match(block, /Folder scans save only the files they flag\./);
+    assert.match(block, /<p id="hv-note"[^>]*role="status"/);
+    assert.match(block, /<ul id="hv-list"/);
+    assert.match(read("shell.css"), /\.hist\s*\{/);
+});
+
+test("no source file of the page contains an em dash or an en dash", () => {
+    for (const file of fs.readdirSync(new URL("../src", import.meta.url)).filter(f => /\.(js|html|css)$/.test(f))) {
+        assert.ok(!/[\u2013\u2014]/.test(read(file)), `${file} contains a dash`);
+    }
 });
 
 test("the Site blocking view holds the helper status, the domain form and the blocked list", () => {

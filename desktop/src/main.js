@@ -13,7 +13,6 @@ const V = window.ScanView;
 // Shows the view named in the URL hash and follows it (nav.js).
 window.Nav.start(window);
 
-const historyList = document.getElementById("history-list");
 const syncBtn = document.getElementById("sync-btn");
 const syncStatus = document.getElementById("sync-status");
 const keySection = document.getElementById("key-section");
@@ -28,20 +27,8 @@ const blockedDomainsList = document.getElementById("blocked-domains-list");
 const helperStatusEl = document.getElementById("helper-status");
 const enableHelperBtn = document.getElementById("enable-helper-btn");
 
-async function refreshHistory() {
-    try {
-        const scans = await invoke("recent_scans_cmd", { limit: 20 });
-        historyList.innerHTML = "";
-        for (const scan of scans) {
-            const li = document.createElement("li");
-            li.className = `history-item verdict-${scan.verdict.toLowerCase()}`;
-            li.textContent = `${scan.file_name} — ${scan.verdict} (score ${scan.score})`;
-            historyList.appendChild(li);
-        }
-    } catch (err) {
-        console.error("failed to load history:", err);
-    }
-}
+const log = (...args) => console.error(...args);
+const history = window.HistoryPage.start({ doc: document, invoke, log });
 
 syncBtn.addEventListener("click", async () => {
     // do_sync holds the database lock while it fetches, which would stall a
@@ -62,7 +49,6 @@ syncBtn.addEventListener("click", async () => {
     }
 });
 
-refreshHistory();
 refreshBlockedDomains();
 refreshHelperStatus();
 
@@ -250,9 +236,9 @@ scanScreen = window.ScanController.start({
     listen,
     dialog: { open, confirm },
     now: () => new Date(),
-    refreshHistory,
+    refreshHistory: history.refresh,
     onScanChange: refreshControls,
-    log: (...args) => console.error(...args),
+    log,
 });
 
 // Events from the Rust side. Registered once, at startup.

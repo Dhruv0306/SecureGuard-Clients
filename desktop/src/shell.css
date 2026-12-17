@@ -40,14 +40,11 @@ details > summary { cursor: pointer; font-weight: 600; }
 .scan-controls, .domain-input-row, .helper-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 0.6rem 0; }
 .domain-input-row input { flex: 1; min-width: 12rem; max-width: 30rem; }
 
-#history-list, #blocked-domains-list { margin: 0; padding: 0; list-style: none; }
-.history-item, .domain-item { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+#blocked-domains-list { margin: 0; padding: 0; list-style: none; }
+.domain-item { padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
 
 
 .domain-item { display: flex; align-items: center; justify-content: space-between; }
-.verdict-clean { color: var(--ok); }
-.verdict-suspicious { color: var(--sus); }
-.verdict-malicious, .verdict-error { color: var(--bad); }
 
 /* The Scan screen: toolbar controls, sidebar block, sentence, chips and rows. */
 .brand { min-width: 11.25rem; }
@@ -112,3 +109,11 @@ button.rm { color: var(--muted); }
 .det { display: grid; grid-template-columns: 6.5rem 1fr; gap: 0.5rem 0.75rem; margin: 1rem 0 0; }
 .det dt { color: var(--muted); }
 .det dd { margin: 0; overflow-wrap: anywhere; }
+
+/* History. */
+#hv-list { margin: 1rem 0 0; padding: 0; list-style: none; }
+.hist { display: grid; grid-template-columns: 1.5rem 1fr 9rem 3rem; align-items: center; gap: 0.75rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.hist > div { min-width: 0; overflow-wrap: anywhere; }
+.hist.bad svg, .hist.bad .score { color: var(--bad); }
+.hist.sus svg, .hist.sus .score { color: var(--sus); }
+.hist.ok svg, .hist.ok .score { color: var(--ok); }
