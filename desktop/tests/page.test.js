@@ -82,7 +82,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "panel.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -408,4 +408,11 @@ test("the narrow panel is the sidebar block, fixed over the results, out of the 
     // Not drawn at all above 860px.
     assert.match(read("shell.css"), /(^|\n)\.scrim\s*\{\s*display:\s*none/);
     assert.match(read("shell.css"), /prefers-reduced-motion[^]*#sc-side\s*\{[^}]*transition:\s*none/);
+});
+
+test("main.js gives the Scan screen matchMedia, and the controller starts the panel and closes it when a scan starts", () => {
+    assert.match(main, /matchMedia:\s*query\s*=>\s*window\.matchMedia\(query\)/);
+    const controller = read("scan-controller.js");
+    assert.match(controller, /Panel\.start\(/);
+    assert.match(controller, /panel\.close\(false\)/);
 });

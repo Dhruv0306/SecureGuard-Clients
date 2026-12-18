@@ -10,7 +10,7 @@ import { scanPage, fakeInvoke, tick, QUICK, FULL } from "./scan-page.js";
 
 const context = {};
 context.window = context;
-for (const file of ["icons.js", "scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
+for (const file of ["icons.js", "scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "panel.js", "scan-controller.js"]) {
     vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
 }
 const Controller = context.ScanController;
@@ -463,4 +463,42 @@ test("a failed refreshStatus keeps the old line and does not reject", async () =
     fail = true;
     await api.refreshStatus();
     assert.match(lines(els).join(" "), /11 Nov, 18:02/);
+});
+
+// --- the panel for what a scan checks (narrow layout) ---
+
+const narrow = () => ({ matches: true, addEventListener() {} });
+
+test("a narrow window gets the panel: the bar becomes a button that opens the sidebar block", async () => {
+    const { els } = await open({}, { matchMedia: narrow });
+    assert.equal(els.targets.getAttribute("role"), "button");
+    els.targets.click();
+    assert.ok(els.side.classList.contains("shown"));
+});
+
+test("a wide window, or no matchMedia, leaves the bar alone", async () => {
+    const wide = await open({}, { matchMedia: () => ({ matches: false, addEventListener() {} }) });
+    assert.equal(wide.els.targets.getAttribute("role"), null);
+    const none = await open();
+    assert.equal(none.els.targets.getAttribute("role"), null);
+});
+
+test("starting a scan closes the open panel", async () => {
+    const { els } = await open({ scan_quick_cmd: () => new Promise(() => {}) }, { matchMedia: narrow });
+    els.targets.click();
+    els.go.click();
+    await tick();
+    assert.equal(els.side.classList.contains("shown"), false);
+    assert.equal(els.scrim.hidden, true);
+});
+
+test("ticking a folder in the open panel redraws it without closing it or losing focus", async () => {
+    const { doc, els } = await open({}, { matchMedia: narrow });
+    els.targets.click();
+    checkboxes(els)[1].focus();
+    checkboxes(els)[1].click();
+    await tick();
+    assert.ok(els.side.classList.contains("shown"));
+    assert.ok(els.side.contains(doc.activeElement), "focus left the panel");
+    assert.equal(doc.activeElement.getAttribute("data-path"), QUICK[1].path);
 });
