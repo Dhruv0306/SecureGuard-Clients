@@ -13,6 +13,9 @@
         const domainInput = el("bl-domain");
         const count = el("bl-count");
         const list = el("bl-list");
+        const selectAll = el("bl-all");
+        const bulkButton = el("bl-unblock-selected");
+        const selected = new Set(); // ticked domains, in no order
 
         // Each call sends the helper the whole list, so they run one at a time
         // or an older list could arrive last.
@@ -34,7 +37,7 @@
             return Array.from(list.querySelectorAll("[data-unblock]"));
         }
 
-        const shown = new Map(); // domain -> { item, button }
+        const shown = new Map(); // domain -> { item, button, box }
 
         function makeRow(domain) {
             const item = doc.createElement("li");
@@ -42,6 +45,14 @@
             const name = doc.createElement("span");
             name.textContent = domain;
             name.className = "dname";
+            const box = doc.createElement("input");
+            box.setAttribute("type", "checkbox");
+            box.setAttribute("aria-label", `Select ${domain}`);
+            box.addEventListener("change", () => {
+                if (box.checked) selected.add(domain);
+                else selected.delete(domain);
+                syncRows();
+            });
             const button = doc.createElement("button");
             button.setAttribute("type", "button");
             button.setAttribute("data-unblock", domain);
@@ -49,8 +60,30 @@
             button.className = "lk";
             button.textContent = "Unblock";
             button.addEventListener("click", () => unblock(domain));
-            item.append(name, button);
-            return { item, button };
+            item.append(box, name, button);
+            return { item, button, box };
+        }
+
+        // Brings every checkbox, button and the bulk controls in line with the
+        // selection and with what is waiting to be unblocked.
+        function syncRows() {
+            let free = 0;
+            for (const [domain, row] of shown) {
+                const waiting = pending.has(domain);
+                if (waiting) selected.delete(domain);
+                if (!waiting) free += 1;
+                row.button.disabled = waiting;
+                row.box.disabled = waiting;
+                row.box.checked = selected.has(domain);
+            }
+            for (const domain of [...selected]) {
+                if (!shown.has(domain)) selected.delete(domain);
+            }
+            bulkButton.hidden = selected.size === 0;
+            bulkButton.textContent = `Unblock selected, ${selected.size}`;
+            selectAll.hidden = shown.size === 0;
+            selectAll.checked = free > 0 && selected.size === free;
+            selectAll.disabled = free === 0;
         }
 
         // Only the rows that were added or removed change. Replacing a row
@@ -66,7 +99,6 @@
             }
             for (const domain of domains) {
                 if (!shown.has(domain)) shown.set(domain, makeRow(domain));
-                shown.get(domain).button.disabled = pending.has(domain);
             }
             const wanted = domains.map(domain => shown.get(domain).item);
             for (const item of wanted) {
@@ -76,6 +108,7 @@
             if (children.some((item, i) => item !== wanted[i])) list.replaceChildren(...wanted);
             count.textContent = domains.length > 0 ? `Blocked domains, ${domains.length}` : "";
             count.hidden = domains.length === 0;
+            syncRows();
             if (held !== null && !shown.has(held)) domainInput.focus();
         }
 
@@ -171,7 +204,8 @@
             const at = buttons.findIndex(b => b.getAttribute("data-unblock") === domain);
             const free = b => !pending.has(b.getAttribute("data-unblock"));
             const next = buttons.slice(at + 1).find(free) || buttons.slice(0, at).reverse().find(free);
-            if (buttons[at]) buttons[at].disabled = true;
+            selected.delete(domain);
+            syncRows();
             (next || domainInput).focus();
             queue.push(async () => {
                 progress(`Unblocking ${domain}\u2026`);
@@ -195,6 +229,19 @@
             drain();
         }
 
+        selectAll.addEventListener("change", () => {
+            selected.clear();
+            if (selectAll.checked) {
+                for (const domain of domains) {
+                    if (!pending.has(domain)) selected.add(domain);
+                }
+            }
+            syncRows();
+        });
+        bulkButton.addEventListener("click", () => {
+            for (const domain of domains.filter(d => selected.has(d))) unblock(domain);
+            domainInput.focus();
+        });
         enableButton.addEventListener("click", enable);
         blockButton.addEventListener("click", block);
         domainInput.addEventListener("keydown", event => {

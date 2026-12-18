@@ -60,7 +60,11 @@
                     <button type="button" id="bl-block">Block</button>
                 </div>
                 <p id="bl-status" class="msg" role="status"></p>
-                <h2 id="bl-count" class="key-title" hidden></h2>
+                <div class="listhead">
+                    <input type="checkbox" id="bl-all" aria-label="Select all blocked domains" hidden />
+                    <h2 id="bl-count" class="key-title" hidden></h2>
+                    <button type="button" id="bl-unblock-selected" class="lk" hidden></button>
+                </div>
                 <ul id="bl-list"></ul>
                 <p class="foot">The privileged helper is the only process that writes the hosts file.</p>
             </section>

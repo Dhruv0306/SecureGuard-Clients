@@ -11,6 +11,7 @@ function open(extra = {}) {
     const { doc, els } = viewPage({
         "bl-lead": "p", "bl-enable": "button", "bl-status": "p",
         "bl-domain": "input", "bl-block": "button", "bl-count": "h2", "bl-list": "ul",
+        "bl-all": "input", "bl-unblock-selected": "button",
     });
     const { invoke, calls } = fakeInvoke({
         helper_status_cmd: OFF, list_blocked_domains_cmd: ["a.example", "b.example", "c.example"], ...extra,
@@ -184,4 +185,61 @@ test("unblocking one domain leaves the other rows' buttons in place", async () =
     assert.deepEqual(rows(els), ["b.example", "c.example"]);
     assert.equal(unblock(els, "b.example"), b);
     assert.equal(unblock(els, "c.example"), c);
+});
+
+// --- selecting several domains and unblocking them together ---
+
+const box = (els, domain) => els["bl-list"].querySelectorAll("input").find(b => b.getAttribute("aria-label") === `Select ${domain}`);
+const pick = (els, domain, on = true) => { const b = box(els, domain); b.checked = on; b.dispatch("change"); };
+
+test("selected domains are counted, and Unblock selected sends them in list order", async () => {
+    const { els, api, sent } = open();
+    await api.ready;
+    assert.equal(els["bl-unblock-selected"].hidden, true);
+    pick(els, "c.example");
+    pick(els, "a.example");
+    assert.equal(els["bl-unblock-selected"].hidden, false);
+    assert.equal(els["bl-unblock-selected"].textContent, "Unblock selected, 2");
+    els["bl-unblock-selected"].click();
+    await tick();
+    assert.deepEqual(domainsSent(sent), ["a.example", "c.example"]);
+    assert.equal(els["bl-unblock-selected"].hidden, true);
+});
+
+test("Select all picks every domain, and clearing it picks none", async () => {
+    const { els, api } = open();
+    await api.ready;
+    els["bl-all"].checked = true;
+    els["bl-all"].dispatch("change");
+    assert.equal(els["bl-unblock-selected"].textContent, "Unblock selected, 3");
+    assert.ok(["a.example", "b.example", "c.example"].every(d => box(els, d).checked));
+    els["bl-all"].checked = false;
+    els["bl-all"].dispatch("change");
+    assert.equal(els["bl-unblock-selected"].hidden, true);
+    assert.ok(["a.example", "b.example", "c.example"].every(d => !box(els, d).checked));
+});
+
+test("a ticked box is kept across a reload, and a domain that left the list is dropped", async () => {
+    let list = ["a.example", "b.example", "c.example"];
+    const { els, api } = open({
+        list_blocked_domains_cmd: () => [...list],
+        unblock_domain_cmd: ({ domain }) => { list = list.filter(d => d !== domain); },
+    });
+    await api.ready;
+    pick(els, "b.example");
+    pick(els, "c.example");
+    unblock(els, "c.example").click();
+    await tick();
+    assert.equal(box(els, "b.example").checked, true);
+    assert.equal(els["bl-unblock-selected"].textContent, "Unblock selected, 1");
+});
+
+test("a domain that is waiting to be unblocked cannot be ticked again", async () => {
+    const { els, api } = open({ unblock_domain_cmd: () => deferred().promise });
+    await api.ready;
+    unblock(els, "a.example").click();
+    assert.equal(box(els, "a.example").disabled, true);
+    els["bl-all"].checked = true;
+    els["bl-all"].dispatch("change");
+    assert.equal(els["bl-unblock-selected"].textContent, "Unblock selected, 2");
 });

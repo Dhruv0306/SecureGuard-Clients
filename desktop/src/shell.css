@@ -122,5 +122,8 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
 .foot { margin: auto 0 0; padding-top: 1.4rem; color: var(--muted); font-size: 0.8125rem; }
 #bl-list { margin: 0; padding: 0; list-style: none; }
 .domain { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
-.dname { min-width: 0; overflow-wrap: anywhere; }
+.dname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.listhead { display: flex; align-items: center; gap: 0.75rem; margin: 1.4rem 0 0.4rem; }
+.listhead h2.key-title { flex: 1; margin: 0; }
+.listhead input[hidden], .listhead button[hidden] { display: none; }
 .domain .lk { flex: none; }
