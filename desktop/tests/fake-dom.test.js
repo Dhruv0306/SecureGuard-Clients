@@ -121,3 +121,41 @@ test("an element in a namespace (an SVG icon) is made like any other", () => {
     assert.equal(svg.children[0].tagName, "path");
     assert.equal(svg.getAttribute("viewBox"), "0 0 24 24");
 });
+
+test("focusing another element tells the old one, with the new one as relatedTarget", () => {
+    const doc = createDocument();
+    const [a, b] = ["a", "b"].map(t => doc.createElement(t));
+    doc.body.append(a, b);
+    const seen = [];
+    a.addEventListener("focusout", e => seen.push(e.relatedTarget));
+    a.focus();
+    b.focus();
+    assert.deepEqual(seen, [b]);
+});
+
+test("contains is true for the element and its descendants only, and the document takes events", () => {
+    const doc = createDocument();
+    const a = doc.createElement("div");
+    const b = doc.createElement("span");
+    const c = doc.createElement("p");
+    a.append(b);
+    doc.body.append(a, c);
+    assert.ok(a.contains(a) && a.contains(b));
+    assert.ok(!a.contains(c));
+    let key = null;
+    doc.addEventListener("keydown", e => { key = e.key; });
+    doc.dispatch("keydown", { key: "Escape" });
+    assert.equal(key, "Escape");
+});
+
+test("focusout reaches the listeners of the element's parents", () => {
+    const doc = createDocument();
+    const parent = doc.createElement("div");
+    const child = doc.createElement("button");
+    parent.append(child);
+    doc.body.append(parent);
+    let heard = 0;
+    parent.addEventListener("focusout", () => { heard += 1; });
+    child.dispatch("focusout", { relatedTarget: null });
+    assert.equal(heard, 1);
+});
