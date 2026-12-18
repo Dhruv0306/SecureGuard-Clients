@@ -235,3 +235,19 @@ test("the sidebar's Add a folder and the check-a-file links are in the accent co
 test("a hint in the sidebar lines up with the titles and rows around it", () => {
     assert.match(read("shell.css"), /\.side-block \.hint\s*\{[^}]*padding:\s*0 0\.5rem/);
 });
+
+test("every control has a 2px accent focus ring, and no rule removes the ring without a replacement", () => {
+    const css = read("shell.css");
+    assert.match(css, /a:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/);
+    for (const part of ["button:focus-visible", "input:focus-visible", "[tabindex]:focus-visible"]) {
+        assert.ok(css.includes(part), `${part} has no ring`);
+    }
+    assert.ok(!/outline:\s*(none|0)\b/.test(css), "a rule removes the outline");
+});
+
+test("the keyboard order follows the page: toolbar, sidebar, navigation, then the views", () => {
+    const order = ['id="sc-mode"', 'id="sc-targets"', 'id="sc-go"', 'id="sc-side"', "<nav", '<main class="views"'];
+    const at = order.map(part => page.indexOf(part));
+    assert.ok(at.every(i => i >= 0), `a part is missing: ${at}`);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});

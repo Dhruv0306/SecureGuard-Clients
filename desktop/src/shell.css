@@ -24,6 +24,11 @@ body {
 .nav a[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .views { min-width: 0; overflow: auto; padding: 1.6rem 2rem 2rem; }
 
+/* Focus: one clear ring on every control. Rows and chips draw it inside so a
+   neighbour or the edge of the list never clips it. */
+a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip:focus-visible, .row-head:focus-visible, .pl:focus-visible { outline-offset: -2px; }
+
 h1 { margin: 0 0 0.4rem; font-size: 1.5625rem; line-height: 1.2; font-weight: 700; }
 h2 { margin: 1.6rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
 h3 { margin: 1rem 0 0.4rem; font-size: 0.875rem; font-weight: 700; }
