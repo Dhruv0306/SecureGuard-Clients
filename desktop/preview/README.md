@@ -52,3 +52,10 @@ against the sample data and reset on reload.
 
 `desktop/tests/preview.test.js` fails if a command registered in `main.rs` or called by `main.js` has
 no stand-in, so a new command cannot be forgotten here.
+
+## Sizes and text size
+
+The width classes are the browser window's own width, so to see the narrow layout open the page in a
+window 720 pixels wide (the app's minimum) or make the browser narrower than 860 pixels. `?scale=125`
+shows the text at 125%, as the Windows text size setting does; it can be combined with `?state=`, for
+example `preview/index.html?scale=125&state=results#scan` in a 720 pixel window.

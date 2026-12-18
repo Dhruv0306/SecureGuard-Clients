@@ -240,3 +240,10 @@ test("the flags for the three views change what the stand-in answers", async () 
     assert.equal(rows.length, 8);
     assert.ok(rows.every(r => r.sha256.length === 64));
 });
+
+test("the preview can show the page at 125% text, and its README says how", () => {
+    assert.match(text("../preview/preview.js"), /searchParams\.get\("scale"\)|get\("scale"\)/);
+    assert.match(text("../preview/preview.js"), /documentElement\.style\.fontSize/);
+    assert.match(text("../preview/README.md"), /\?scale=125/);
+    assert.match(text("../preview/README.md"), /720/);
+});
