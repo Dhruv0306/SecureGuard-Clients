@@ -13,9 +13,12 @@ const main = read("main.js");
 
 const idsIn = html => [...html.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
 
-test("every element main.js looks up by id is in the page exactly once", () => {
-    const wanted = [...main.matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]);
-    assert.ok(wanted.length >= 12, "main.js looks up few ids: has the lookup style changed?");
+// Only the scripts the page loads: a new script may exist before its markup.
+const loaded = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
+
+test("every element a loaded script looks up by id is in the page exactly once", () => {
+    const wanted = loaded.flatMap(file => [...read(file).matchAll(/getElementById\("([^"]+)"\)/g)].map(m => m[1]));
+    assert.ok(wanted.length > 0, "no script looks up an id: has the lookup style changed?");
     const present = idsIn(page);
     for (const id of new Set(wanted)) {
         const times = present.filter(p => p === id).length;
@@ -78,7 +81,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -95,25 +98,53 @@ function viewBlock(name) {
     throw new Error(`the ${name} view is not closed`);
 }
 
-test("the Signatures view holds the sync button, its status and the key controls", () => {
-    const ids = idsIn(viewBlock("signatures"));
-    for (const id of ["sync-btn", "sync-status", "key-section", "key-input", "key-save-btn", "key-remove-btn", "key-status"]) {
+test("the Signatures view holds Sync and the key controls, with live status lines", () => {
+    const block = viewBlock("signatures");
+    const ids = idsIn(block);
+    for (const id of ["sg-lead", "sg-sync", "sg-result", "sg-key", "sg-save", "sg-remove", "sg-key-status"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Signatures view`);
     }
-    assert.match(viewBlock("signatures"), /<h1>Signatures<\/h1>/);
+    assert.match(block, /<h1>Signatures\.<\/h1>/);
+    assert.match(block, /id="sg-key"[^>]*aria-label="abuse\.ch Auth-Key"/);
+    assert.equal([...block.matchAll(/role="status"/g)].length, 2);
+    for (const name of ["btn2", "lk", "msg", "key-title"]) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
+    }
 });
 
-test("the History view holds the recent scans list", () => {
-    assert.ok(idsIn(viewBlock("history")).includes("history-list"));
-    assert.match(viewBlock("history"), /<h1>Recent scans<\/h1>/);
+test("the History view has its heading, the honest sentence, a status line and the list", () => {
+    const block = viewBlock("history");
+    assert.match(block, /<h1>Recent files\.<\/h1>/);
+    assert.match(block, /Folder scans save only the files they flag\./);
+    assert.match(block, /<p id="hv-note"[^>]*role="status"/);
+    assert.match(block, /<ul id="hv-list"/);
+    assert.match(read("shell.css"), /\.hist\s*\{/);
 });
 
-test("the Site blocking view holds the helper status, the domain form and the blocked list", () => {
-    const ids = idsIn(viewBlock("blocking"));
-    for (const id of ["helper-status", "enable-helper-btn", "domain-input", "block-domain-btn", "domain-status", "blocked-domains-list"]) {
+test("no source file of the page contains an em dash or an en dash", () => {
+    for (const file of fs.readdirSync(new URL("../src", import.meta.url)).filter(f => /\.(js|html|css)$/.test(f))) {
+        assert.ok(!/[\u2013\u2014]/.test(read(file)), `${file} contains a dash`);
+    }
+});
+
+test("the Site blocking view holds the status, the domain form, the list and the note", () => {
+    const block = viewBlock("blocking");
+    const ids = idsIn(block);
+    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list", "bl-all", "bl-unblock-selected"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
     }
-    assert.match(viewBlock("blocking"), /<h1>Blocked domains<\/h1>/);
+    assert.match(block, /<h1>Site blocking\.<\/h1>/);
+    assert.match(block, /only process that writes the hosts file\./);
+    assert.match(block, /id="bl-status"[^>]*role="status"/);
+    for (const name of ["domain", "dname", "foot", "listhead"]) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
+    }
+});
+
+test("main.js only starts things: its one job with the commands is closing during a scan", () => {
+    const calls = [...main.matchAll(/invoke\("([a-z_]+)"/g)].map(m => m[1]);
+    assert.deepEqual(calls, ["cancel_scan_cmd", "exit_app_cmd"]);
+    assert.ok(!/innerHTML|getElementById/.test(main));
 });
 
 test("every view the sidebar links to exists in the page", () => {
@@ -128,9 +159,8 @@ test("the page links tokens.css then shell.css, and the old stylesheet is gone",
     assert.ok(!fs.existsSync(new URL("../src/style.css", import.meta.url)), "style.css is still there");
 });
 
-test("no escape sequence is written out as text in the page, and the checking text ends in an ellipsis", () => {
+test("no escape sequence is written out as text in the page", () => {
     assert.ok(!/\\u[0-9a-fA-F]{4}/.test(page), "a literal \\u escape is in index.html");
-    assert.match(page, /<span id="helper-status">Checking site blocking(?:&hellip;|\u2026)<\/span>/);
 });
 
 // --- the new Scan screen's markup ---

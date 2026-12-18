@@ -10,7 +10,7 @@ import { createDocument } from "./fake-dom.js";
 
 const context = {};
 context.window = context;
-for (const file of ["scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js"]) {
+for (const file of ["icons.js", "scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js"]) {
     vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
 }
 const S = context.ScanState;

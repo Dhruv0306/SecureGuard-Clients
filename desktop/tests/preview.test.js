@@ -12,9 +12,10 @@ import vm from "node:vm";
 const text = rel => fs.readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const plain = value => JSON.parse(JSON.stringify(value));
-// The commands the app registers (main.rs) and the ones the page calls (main.js).
+// The commands the app registers (main.rs) and the ones the page's scripts call.
 const registered = [...text("../src-tauri/src/main.rs").matchAll(/commands::([a-z_]+_cmd)/g)].map(m => m[1]);
-const called = [...new Set([...text("../src/main.js").matchAll(/invoke\("([a-z_]+_cmd)"/g)].map(m => m[1]))];
+const sources = fs.readdirSync(new URL("../src", import.meta.url)).filter(f => f.endsWith(".js"));
+const called = [...new Set(sources.flatMap(f => [...text(`../src/${f}`).matchAll(/invoke\("([a-z_]+_cmd)"/g)].map(m => m[1])))];
 
 function load(search = "") {
     const listeners = {};
@@ -30,6 +31,9 @@ test("the stand-in answers every command the app registers and every command the
     assert.ok(registered.length >= 19, "main.rs lists few commands: has its layout changed?");
     const { __TAURI__ } = load();
     const have = __TAURI__.core.commands;
+    for (const name of ["recent_scans_cmd", "sync_signatures_cmd", "block_domain_cmd"]) {
+        assert.ok(called.includes(name), `the page no longer seems to call ${name}`);
+    }
     for (const name of new Set([...registered, ...called])) {
         assert.ok(have.includes(name), `no stand-in for ${name}`);
     }
@@ -176,7 +180,7 @@ test("the loader takes the page and its script list from ../src/index.html, so i
 test("the README names the flags the stand-in understands", () => {
     const readme = text("../preview/README.md");
     const stub = text("../preview/stub.js");
-    const flags = ["results", "clean", "stopped", "scanning", "scan-error", "no-places", "file-clean", "file-suspicious", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run"];
+    const flags = ["results", "clean", "stopped", "scanning", "scan-error", "no-places", "file-clean", "file-suspicious", "blocking-on", "blocking-unsupported", "key-saved", "key-env", "sync-failed", "sync-cooldown", "first-run", "history-empty", "enable-fails", "enable-unavailable", "block-fails"];
     for (const flag of flags) {
         assert.ok(readme.includes(`\`${flag}\``), `README does not mention ${flag}`);
     }
@@ -224,4 +228,15 @@ test("the folder dialog answers a different folder each time, and the file dialo
     for (let i = 0; i < 8; i += 1) many.add(await dialog.open({ directory: true }));
     assert.ok(many.size >= 3, "it cycles through several folders");
     assert.match(await dialog.open({ directory: false, multiple: false }), /\.exe$/);
+});
+
+test("the flags for the three views change what the stand-in answers", async () => {
+    const call = (flag, command) => load(`?state=${flag}`).__TAURI__.core.invoke(command, { domain: "a.example" });
+    assert.equal(plain(await call("history-empty", "recent_scans_cmd")).length, 0);
+    await assert.rejects(() => call("enable-fails", "enable_blocking_cmd"), /cancelled/);
+    await assert.rejects(() => call("enable-unavailable", "enable_blocking_cmd"), /could not be obtained/);
+    await assert.rejects(() => call("block-fails", "block_domain_cmd"), /helper-unreachable:/);
+    const rows = plain(await call("results", "recent_scans_cmd"));
+    assert.equal(rows.length, 8);
+    assert.ok(rows.every(r => r.sha256.length === 64));
 });

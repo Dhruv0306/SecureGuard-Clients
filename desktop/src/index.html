@@ -42,70 +42,62 @@
                 </div>
             </section>
 
-            <section data-view="history" id="history-section">
-                <h1>Recent scans</h1>
-                <ul id="history-list"></ul>
+            <section data-view="history">
+                <h1>Recent files.</h1>
+                <p class="sub">The last 20 saved results, newest first. Folder scans save only the files they flag.</p>
+                <p id="hv-note" class="sub" role="status"></p>
+                <ul id="hv-list"></ul>
             </section>
 
-            <section data-view="blocking" id="domain-block-section">
-                <h1>Blocked domains</h1>
-                <p class="hint">
-                    The privileged helper is the only process that writes the hosts file.
-                </p>
-                <div class="helper-row">
-                    <span id="helper-status">Checking site blocking&hellip;</span>
-                    <button id="enable-helper-btn" hidden>Enable site blocking</button>
+            <section data-view="blocking">
+                <h1>Site blocking.</h1>
+                <p id="bl-lead" class="sub"></p>
+                <div class="act">
+                    <button type="button" id="bl-enable" hidden>Enable site blocking</button>
                 </div>
-                <div class="domain-input-row">
-                    <input
-                        id="domain-input"
-                        type="text"
-                        placeholder="malware.example.com"
-                        autocomplete="off"
-                    />
-                    <button id="block-domain-btn">Block</button>
+                <div class="act">
+                    <input id="bl-domain" type="text" placeholder="malware.example.com" aria-label="Domain to block" autocomplete="off" spellcheck="false" />
+                    <button type="button" id="bl-block">Block</button>
                 </div>
-                <span id="domain-status"></span>
-                <ul id="blocked-domains-list"></ul>
+                <p id="bl-status" class="msg" role="status"></p>
+                <div class="listhead">
+                    <input type="checkbox" id="bl-all" aria-label="Select all blocked domains" hidden />
+                    <h2 id="bl-count" class="key-title" hidden></h2>
+                    <button type="button" id="bl-unblock-selected" class="lk" hidden></button>
+                </div>
+                <ul id="bl-list"></ul>
+                <p class="foot">The privileged helper is the only process that writes the hosts file.</p>
             </section>
 
             <section data-view="signatures">
-                <h1>Signatures</h1>
-                <div class="scan-controls">
-                    <button id="sync-btn">Sync signatures</button>
-                    <span id="sync-status"></span>
+                <h1>Signatures.</h1>
+                <p id="sg-lead" class="sub"></p>
+                <div class="act">
+                    <button type="button" id="sg-sync">Sync signatures</button>
                 </div>
-
-                <details id="key-section">
-                    <summary>abuse.ch Auth-Key (needed for Sync)</summary>
-                    <p class="hint">
-                        The key is free: make an account at auth.abuse.ch and copy the key from there.
-                        It is kept on this computer in the app's data folder, not encrypted.
-                    </p>
-                    <div class="domain-input-row">
-                        <input
-                            id="key-input"
-                            type="password"
-                            placeholder="Paste the key"
-                            aria-label="abuse.ch Auth-Key"
-                            autocomplete="off"
-                            spellcheck="false"
-                        />
-                        <button id="key-save-btn">Save key</button>
-                        <button id="key-remove-btn" class="hidden">Remove saved key</button>
-                    </div>
-                    <div id="key-status" class="hint" aria-live="polite"></div>
-                </details>
+                <p id="sg-result" class="msg" role="status"></p>
+                <h2 class="key-title">abuse.ch Auth-Key (needed for Sync)</h2>
+                <p class="hint">The key is free: make an account at auth.abuse.ch and copy the key from there. It is kept on this computer in the app's data folder, not encrypted.</p>
+                <div class="act">
+                    <input id="sg-key" type="password" placeholder="Paste the key" aria-label="abuse.ch Auth-Key" autocomplete="off" spellcheck="false" />
+                    <button type="button" id="sg-save" class="btn2">Save key</button>
+                    <button type="button" id="sg-remove" class="lk" hidden>Remove saved key</button>
+                </div>
+                <p id="sg-key-status" class="hint" role="status"></p>
             </section>
         </main>
     </div>
 
+    <script src="icons.js"></script>
     <script src="scan-view.js"></script>
     <script src="view-model.js"></script>
     <script src="nav.js"></script>
     <script src="scan-state.js"></script>
     <script src="scan-screen.js"></script>
     <script src="scan-controller.js"></script>
+    <script src="history-page.js"></script>
+    <script src="signatures-page.js"></script>
+    <script src="blocking-page.js"></script>
     <script src="main.js"></script>
 </body>
 </html>

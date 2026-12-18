@@ -200,6 +200,17 @@
             });
         }
 
+        // A sync changes when the signatures were last checked. A failed read
+        // keeps what is shown.
+        async function refreshStatus() {
+            try {
+                ui = S.withStatus(ui, await invoke("signature_status_cmd"));
+                render();
+            } catch (err) {
+                log("could not read the signature status:", err);
+            }
+        }
+
         render();
         const ready = Promise.all([
             invoke("scan_places_cmd").then(places => { ui = S.withPlaces(ui, places); }).catch(() => {}),
@@ -208,6 +219,7 @@
 
         return {
             ready,
+            refreshStatus,
             isScanning: scanning,
             setBusy(busy) {
                 ui = S.setBusy(ui, busy);

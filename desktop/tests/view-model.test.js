@@ -389,3 +389,34 @@ test("rows are ordered malicious first, then suspicious, each highest score firs
     assert.deepEqual(plain(M.orderedFindings(list).map(f => f.path)), ["C:\\c", "C:\\a", "C:\\b", "C:\\d"]);
     assert.deepEqual(plain(M.orderedFindings([])), []);
 });
+
+test("a long hash keeps eight and six characters; a short or missing one is left alone", () => {
+    const sha = "9f3a41e0" + "0".repeat(50) + "b7c71e";
+    assert.equal(context.ViewModel.shortHash(sha), "9f3a41e0\u2026b7c71e");
+    assert.equal(context.ViewModel.shortHash("d41a07c3"), "d41a07c3");
+    assert.equal(context.ViewModel.shortHash(undefined), "");
+});
+
+test("a history row has the verdict kind and word for each verdict, and a score of 0 stays", () => {
+    const row = verdict => context.ViewModel.historyRowModel({ file_name: "a", sha256: "ab", verdict, score: 0 });
+    assert.deepEqual(["Malicious", "Suspicious", "Clean", "Odd"].map(v => [row(v).kind, row(v).word]),
+        [["bad", "Likely malicious"], ["sus", "Worth a look"], ["ok", "Clean"], ["sus", "Checked"]]);
+    assert.equal(row("Clean").score, 0);
+});
+
+test("the signatures line gives the count and the last check, or says there was none", () => {
+    const now = new Date(2026, 10, 28);
+    const at = new Date(2026, 10, 11, 18, 2).getTime() / 1000;
+    const line = status => context.ViewModel.signaturesLine(status, now);
+    assert.equal(line({ total: 48731, last_checked_at: at }), "48,731 signatures. Last checked 11 Nov, 18:02.");
+    assert.equal(line({ total: 1, last_checked_at: at }), "1 signature. Last checked 11 Nov, 18:02.");
+    assert.equal(line({ total: 0, last_checked_at: null }), "Signatures have not been checked yet.");
+    assert.equal(line(null), "Signatures have not been checked yet.");
+});
+
+test("a sync fails on an error or a failed feed, not on a cooldown", () => {
+    const model = (result, error) => plain(context.ViewModel.syncModel(result, error));
+    assert.deepEqual(model(undefined, "boom"), { text: "Sync failed: boom", failed: true });
+    assert.equal(model({ new_signatures: 0, total_signatures: 1, feed_errors: ["x"], retry_after_secs: null }).failed, true);
+    assert.equal(model({ new_signatures: 0, total_signatures: 1, feed_errors: [], retry_after_secs: 240 }).failed, false);
+});

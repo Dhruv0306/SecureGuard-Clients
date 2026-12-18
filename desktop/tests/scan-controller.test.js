@@ -10,7 +10,7 @@ import { scanPage, fakeInvoke, tick, QUICK, FULL } from "./scan-page.js";
 
 const context = {};
 context.window = context;
-for (const file of ["scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
+for (const file of ["icons.js", "scan-view.js", "view-model.js", "scan-state.js", "scan-screen.js", "scan-controller.js"]) {
     vm.runInNewContext(fs.readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8"), context);
 }
 const Controller = context.ScanController;
@@ -447,4 +447,20 @@ test("during a Custom scan the add button does not open the dialog", async () =>
     assert.equal(opened.length, 1, "only the first add opened a dialog");
     scan.end(report([]));
     await tick();
+});
+
+test("refreshStatus redraws the lines with the newest signature check time", async () => {
+    let at = WHEN;
+    const { els, api } = await open({ signature_status_cmd: () => ({ total: 48731, last_checked_at: at }) });
+    at = new Date(2026, 10, 20, 9, 30).getTime() / 1000;
+    await api.refreshStatus();
+    assert.match(lines(els).join(" "), /20 Nov, 09:30/);
+});
+
+test("a failed refreshStatus keeps the old line and does not reject", async () => {
+    let fail = false;
+    const { els, api } = await open({ signature_status_cmd: () => { if (fail) throw "locked"; return { total: 1, last_checked_at: WHEN }; } });
+    fail = true;
+    await api.refreshStatus();
+    assert.match(lines(els).join(" "), /11 Nov, 18:02/);
 });
