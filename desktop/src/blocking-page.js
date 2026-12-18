@@ -14,6 +14,7 @@
         const count = el("bl-count");
         const list = el("bl-list");
         const selectAll = el("bl-all");
+        const selectAllHit = el("bl-all-hit");
         const bulkButton = el("bl-unblock-selected");
         const selected = new Set(); // ticked domains, in no order
 
@@ -53,6 +54,10 @@
                 else selected.delete(domain);
                 syncRows();
             });
+            // The label makes the small box a 36px target.
+            const hit = doc.createElement("label");
+            hit.className = "hit";
+            hit.append(box);
             const button = doc.createElement("button");
             button.setAttribute("type", "button");
             button.setAttribute("data-unblock", domain);
@@ -60,7 +65,7 @@
             button.className = "lk";
             button.textContent = "Unblock";
             button.addEventListener("click", () => unblock(domain));
-            item.append(box, name, button);
+            item.append(hit, name, button);
             return { item, button, box };
         }
 
@@ -81,7 +86,7 @@
             }
             bulkButton.hidden = selected.size === 0;
             bulkButton.textContent = `Unblock selected, ${selected.size}`;
-            selectAll.hidden = shown.size === 0;
+            selectAllHit.hidden = shown.size === 0;
             selectAll.checked = free > 0 && selected.size === free;
             selectAll.disabled = free === 0;
         }

@@ -130,13 +130,13 @@ test("no source file of the page contains an em dash or an en dash", () => {
 test("the Site blocking view holds the status, the domain form, the list and the note", () => {
     const block = viewBlock("blocking");
     const ids = idsIn(block);
-    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list", "bl-all", "bl-unblock-selected"]) {
+    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list", "bl-all-hit", "bl-all", "bl-unblock-selected"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
     }
     assert.match(block, /<h1>Site blocking\.<\/h1>/);
     assert.match(block, /only process that writes the hosts file\./);
     assert.match(block, /id="bl-status"[^>]*role="status"/);
-    for (const name of ["domain", "dname", "foot", "listhead"]) {
+    for (const name of ["domain", "dname", "foot", "listhead", "hit"]) {
         assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
     }
 });
@@ -266,7 +266,7 @@ function declaredHeight(css, selector) {
 
 test("every control a person presses is at least 2.25rem (36px) high", () => {
     const css = read("shell.css");
-    const targets = ["button", ".seg button", ".chip", ".rm", "button.lk", ".lnk", ".nav a", ".pl", ".opt", ".row-head"];
+    const targets = ["button", ".seg button", ".chip", ".rm", "button.lk", ".lnk", ".nav a", ".pl", ".opt", ".row-head", ".hit"];
     for (const selector of targets) {
         assert.ok(declaredHeight(css, selector) >= 2.25, `${selector} declares ${declaredHeight(css, selector)}rem`);
     }

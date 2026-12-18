@@ -11,7 +11,7 @@ function open(extra = {}) {
     const { doc, els } = viewPage({
         "bl-lead": "p", "bl-enable": "button", "bl-status": "p",
         "bl-domain": "input", "bl-block": "button", "bl-count": "h2", "bl-list": "ul",
-        "bl-all": "input", "bl-unblock-selected": "button",
+        "bl-all-hit": "label", "bl-all": "input", "bl-unblock-selected": "button",
     });
     const { invoke, calls } = fakeInvoke({
         helper_status_cmd: OFF, list_blocked_domains_cmd: ["a.example", "b.example", "c.example"], ...extra,
@@ -242,4 +242,16 @@ test("a domain that is waiting to be unblocked cannot be ticked again", async ()
     els["bl-all"].checked = true;
     els["bl-all"].dispatch("change");
     assert.equal(els["bl-unblock-selected"].textContent, "Unblock selected, 2");
+});
+
+test("each checkbox sits in a label that gives it a 36px hit area, and Select all hides with its label", async () => {
+    const { els, api } = open();
+    await api.ready;
+    for (const d of ["a.example", "b.example", "c.example"]) {
+        assert.equal(box(els, d).parentNode.className, "hit");
+    }
+    assert.equal(els["bl-all-hit"].hidden, false);
+    const none = open({ list_blocked_domains_cmd: [] });
+    await none.api.ready;
+    assert.equal(none.els["bl-all-hit"].hidden, true);
 });
