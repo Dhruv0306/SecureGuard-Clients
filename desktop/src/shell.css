@@ -21,6 +21,7 @@ body {
 .sidebar { display: flex; flex-direction: column; padding: 1.1rem 0.85rem; background: var(--side); border-right: 1px solid var(--line); }
 .nav { margin-top: auto; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .nav a { display: flex; align-items: center; gap: 0.65rem; height: 2.25rem; padding: 0 0.5rem; border-radius: 0.45rem; color: var(--muted); font-weight: 500; text-decoration: none; }
+.nav .label { white-space: nowrap; }
 .nav a[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .views { min-width: 0; overflow: auto; padding: 1.6rem 2rem 2rem; }
 

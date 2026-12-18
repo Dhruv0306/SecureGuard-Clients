@@ -275,3 +275,25 @@ test("every control a person presses is at least 2.25rem (36px) high", () => {
         assert.ok(declaredHeight(css, "button") >= 2.25, selector);
     }
 });
+
+test("each navigation link has a label that a narrow layout can hide from the eye but not from a screen reader, and a tooltip", () => {
+    const links = [...page.matchAll(/<a\s+href="#[a-z]+"[^>]*>[\s\S]*?<\/a>/g)].map(m => m[0]);
+    assert.equal(links.length, 4);
+    for (const link of links) {
+        assert.match(link, /<span class="label">[^<]+<\/span>/, link);
+        assert.match(link, /\stitle="[^"]+"/, link);
+    }
+    assert.match(read("shell.css"), /\.nav \.label/);
+});
+
+test("every control in the page markup has a name, apart from the two a script fills in", () => {
+    const filled = new Set(["sc-go", "bl-unblock-selected"]);
+    for (const [tag] of page.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
+        const id = (tag.match(/\sid="([^"]+)"/) || [])[1];
+        const text = tag.replace(/<[^>]*>/g, "").trim();
+        assert.ok(filled.has(id) || text !== "" || /aria-label="[^"]+"/.test(tag), `a button has no name: ${tag.slice(0, 60)}`);
+    }
+    for (const [tag] of page.matchAll(/<input[^>]*>/g)) {
+        assert.match(tag, /aria-label="[^"]+"/, `an input has no name: ${tag.slice(0, 60)}`);
+    }
+});

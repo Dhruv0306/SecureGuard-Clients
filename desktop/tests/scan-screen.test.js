@@ -511,3 +511,17 @@ test("no chips while a scan runs, only after it ends", () => {
     Screen.drawResults(doc, els, S.finish(s, report(found)));
     assert.equal(els.chips.classList.contains("hidden"), false);
 });
+
+test("every button the Scan screen draws has a name a screen reader can read", () => {
+    const { doc, els } = page();
+    const custom = S.addFolder(S.setMode(ready(), "custom"), "C:\\Users\\Meera\\Pictures");
+    Screen.drawSidebar(doc, els, custom);
+    Screen.drawResults(doc, els, withResults());
+    for (const part of [els.side, els.chips, els.list]) {
+        const buttons = part.querySelectorAll("button");
+        assert.ok(buttons.length > 0);
+        for (const b of buttons) {
+            assert.ok(b.textContent.trim() !== "" || (b.getAttribute("aria-label") || "") !== "", "a button has no name");
+        }
+    }
+});
