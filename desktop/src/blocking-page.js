@@ -34,7 +34,9 @@
             return Array.from(list.querySelectorAll("[data-unblock]"));
         }
 
-        function row(domain) {
+        const shown = new Map(); // domain -> { item, button }
+
+        function makeRow(domain) {
             const item = doc.createElement("li");
             item.className = "domain";
             const name = doc.createElement("span");
@@ -46,22 +48,35 @@
             button.setAttribute("aria-label", `Unblock ${domain}`);
             button.className = "lk";
             button.textContent = "Unblock";
-            button.disabled = pending.has(domain);
             button.addEventListener("click", () => unblock(domain));
             item.append(name, button);
-            return item;
+            return { item, button };
         }
 
-        // Redrawing replaces the buttons, so put focus back if it was on one.
+        // Only the rows that were added or removed change. Replacing a row
+        // under the mouse would lose a click that had already started on it.
         function drawList() {
             const active = doc.activeElement;
             const held = active && active.getAttribute ? active.getAttribute("data-unblock") : null;
-            list.replaceChildren(...domains.map(row));
+            for (const [domain, row] of shown) {
+                if (!domains.includes(domain)) {
+                    row.item.remove();
+                    shown.delete(domain);
+                }
+            }
+            for (const domain of domains) {
+                if (!shown.has(domain)) shown.set(domain, makeRow(domain));
+                shown.get(domain).button.disabled = pending.has(domain);
+            }
+            const wanted = domains.map(domain => shown.get(domain).item);
+            for (const item of wanted) {
+                if (item.parentNode !== list) list.append(item);
+            }
+            const children = Array.from(list.children);
+            if (children.some((item, i) => item !== wanted[i])) list.replaceChildren(...wanted);
             count.textContent = domains.length > 0 ? `Blocked domains, ${domains.length}` : "";
             count.hidden = domains.length === 0;
-            if (held !== null) {
-                (rowButtons().find(b => b.getAttribute("data-unblock") === held) || domainInput).focus();
-            }
+            if (held !== null && !shown.has(held)) domainInput.focus();
         }
 
         async function loadList() {

@@ -169,3 +169,19 @@ test("a failed Unblock frees its button even when the list cannot be reloaded", 
     await tick();
     assert.equal(unblock(els, "a.example").disabled, false);
 });
+
+test("unblocking one domain leaves the other rows' buttons in place", async () => {
+    let list = ["a.example", "b.example", "c.example"];
+    const { els, api } = open({
+        list_blocked_domains_cmd: () => [...list],
+        unblock_domain_cmd: ({ domain }) => { list = list.filter(d => d !== domain); },
+    });
+    await api.ready;
+    const [b, c] = [unblock(els, "b.example"), unblock(els, "c.example")];
+    unblock(els, "a.example").click();
+    await tick();
+    // A press that started on b or c can still finish as a click.
+    assert.deepEqual(rows(els), ["b.example", "c.example"]);
+    assert.equal(unblock(els, "b.example"), b);
+    assert.equal(unblock(els, "c.example"), c);
+});
