@@ -367,3 +367,32 @@ test("with reduced motion the press, the rise and the bar stand still, and only 
     }
     assert.ok(!/view-in/.test(block), "the fade should stay");
 });
+
+// --- the narrow layout ---
+
+const NARROW = "@media (max-width: 859.98px)";
+const narrowCss = () => {
+    const css = read("shell.css");
+    const at = css.indexOf(NARROW);
+    assert.ok(at >= 0, `shell.css has no ${NARROW}`);
+    return blockAfter(css, at);
+};
+
+test("below 860px the toolbar is two rows of grid areas and the sidebar and shell give way to them", () => {
+    const block = narrowCss();
+    assert.match(block, /grid-template-areas:\s*"brand mode nav"\s*"bar bar go"\s*"main main main"/);
+    assert.match(block, /\.toolbar,\s*\.shell,\s*\.sidebar\s*\{[^}]*display:\s*contents/);
+    assert.ok(!/\bnav\s*\{[^}]*display:\s*contents/.test(block) && !/\.views\s*\{[^}]*display:\s*contents/.test(block), "nav and main keep their boxes");
+    for (const [selector, area] of [[".brand", "brand"], [".seg", "mode"], [".nav", "nav"], [".targets", "bar"], [".go", "go"], [".views", "main"]]) {
+        assert.match(block, new RegExp(`${selector.replace(".", "\\.")}\\s*\\{[^}]*grid-area:\\s*${area}`), `${selector} has no area`);
+    }
+});
+
+test("the narrow bar shows its label and a chevron, and the navigation shows icons only without losing its names", () => {
+    const block = narrowCss();
+    assert.match(block, /\.targets::before\s*\{[^}]*content:\s*"What a scan checks"/);
+    assert.match(block, /\.targets::after\s*\{/);
+    assert.match(block, /\.nav \.label\s*\{[^}]*clip:/);
+    assert.ok(!/\.nav \.label\s*\{[^}]*display:\s*none/.test(block), "a hidden label has no name");
+    assert.ok(!/aria-label="What this scan checks"/.test(page), "the bar's own label would hide its text from a screen reader");
+});

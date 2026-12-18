@@ -155,3 +155,25 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
     .rise { animation: none; }
     .bar i { animation: none; left: 34%; width: 26%; }
 }
+
+/* Below 860px (the window can go down to 720px): the toolbar is two rows and the
+   navigation moves up as icons. header, .shell and the sidebar give their
+   children to the body grid; nav and main keep their boxes. The panel for what a
+   scan checks is added below. Keep 859.98px in step with panel.js. */
+@media (max-width: 859.98px) {
+    body { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "brand mode nav" "bar bar go" "main main main"; gap: 0.6rem 0.75rem; padding-top: 0.6rem; }
+    .toolbar, .shell, .sidebar { display: contents; }
+    .brand { grid-area: brand; min-width: 0; padding-left: 1rem; }
+    .seg { grid-area: mode; justify-self: start; }
+    .nav { grid-area: nav; display: flex; gap: 0.25rem; margin: 0; padding: 0 1rem 0 0; border: 0; }
+    .nav a { justify-content: center; width: 2.25rem; padding: 0; }
+    .nav .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .targets { grid-area: bar; margin: 0 0 0 1rem; }
+    .targets svg { order: 0; }
+    .targets::before { order: 1; content: "What a scan checks"; color: var(--ink); font-weight: 700; white-space: nowrap; }
+    .targets .t { order: 2; }
+    .targets::after { order: 3; content: ""; flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.2rem 0.2rem auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .go { grid-area: go; margin-right: 1rem; }
+    .views { grid-area: main; min-height: 0; padding: 1rem 1rem 1.5rem; }
+    #sc-side { display: none; }
+}
