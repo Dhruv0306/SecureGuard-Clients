@@ -147,3 +147,11 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
 .domain .lk { flex: none; }
 .hit { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; min-height: 2.25rem; cursor: pointer; }
 .hit input { width: 1.125rem; height: 1.125rem; margin: 0; }
+
+/* The system asks for less motion: nothing moves; the short fade of a view stays. */
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:active:not(:disabled) { transform: none; }
+    .rise { animation: none; }
+    .bar i { animation: none; left: 34%; width: 26%; }
+}

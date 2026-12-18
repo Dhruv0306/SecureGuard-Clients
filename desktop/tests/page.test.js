@@ -348,5 +348,22 @@ test("results rise 4px over 160ms and the progress bar moves by transform only",
     for (const i of [1, 2, 3, 4]) assert.match(css, new RegExp(`\\.rise\\.r${i}\\s*\\{[^}]*animation-delay:\\s*${i * 30}ms`));
     assert.match(css, /\.bar i\s*\{[^}]*animation:\s*bar-move[^;]*infinite/);
     assert.match(frames["bar-move"], /transform/);
-    assert.ok(!/\.bar i\s*\{[^}]*left:\s*34%/.test(css), "the bar still moves with left");
+    const normal = css.slice(0, css.indexOf("@media (prefers-reduced-motion"));
+    assert.ok(!/\.bar i\s*\{[^}]*left:\s*34%/.test(normal), "the bar still moves with left");
+});
+
+test("with reduced motion the press, the rise and the bar stand still, and only the short fade stays", () => {
+    const css = read("shell.css");
+    const at = css.indexOf("@media (prefers-reduced-motion: reduce)");
+    assert.ok(at >= 0, "no reduced-motion block");
+    const block = blockAfter(css, at);
+    assert.match(block, /button:active:not\(:disabled\)\s*\{[^}]*transform:\s*none/);
+    assert.match(block, /\.rise\s*\{[^}]*animation:\s*none/);
+    assert.match(block, /\.bar i\s*\{[^}]*animation:\s*none/);
+    // Every animation the file defines, apart from the fade, is switched off there.
+    const named = [...css.matchAll(/animation:\s*([\w-]+)/g)].map(m => m[1]).filter(n => n !== "view-in" && n !== "none");
+    for (const name of new Set(named)) {
+        assert.ok(["rise", "bar-move", "panel-in"].includes(name), `${name} is not covered by the reduced-motion block`);
+    }
+    assert.ok(!/view-in/.test(block), "the fade should stay");
 });
