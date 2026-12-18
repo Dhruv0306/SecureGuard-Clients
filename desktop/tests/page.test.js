@@ -297,3 +297,45 @@ test("every control in the page markup has a name, apart from the two a script f
         assert.match(tag, /aria-label="[^"]+"/, `an input has no name: ${tag.slice(0, 60)}`);
     }
 });
+
+// --- motion ---
+
+// The text between the braces after `at`, counting nested braces.
+function blockAfter(css, at) {
+    let depth = 0;
+    for (let i = css.indexOf("{", at); i < css.length; i += 1) {
+        if (css[i] === "{") depth += 1;
+        if (css[i] === "}") depth -= 1;
+        if (depth === 0) return css.slice(css.indexOf("{", at) + 1, i);
+    }
+    return "";
+}
+const keyframes = css => [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => ({ name: m[1], body: blockAfter(css, m.index) }));
+const motionValues = (css, prop) => [...css.matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;}]+)`, "g"))].map(m => m[1].trim());
+
+test("motion is short, animates only opacity and transform, and never uses transition: all", () => {
+    const css = read("shell.css");
+    for (const value of motionValues(css, "transition")) {
+        assert.ok(!/\ball\b/.test(value), `transition: ${value}`);
+        for (const part of value.split(",")) {
+            const [property] = part.trim().split(/\s+/);
+            assert.ok(["opacity", "transform", "visibility", "none"].includes(property), `transition animates ${property}`);
+        }
+    }
+    for (const value of [...motionValues(css, "transition"), ...motionValues(css, "animation")]) {
+        if (/\binfinite\b/.test(value)) continue; // the progress bar loops
+        for (const [, ms] of value.matchAll(/(\d+)ms/g)) assert.ok(Number(ms) < 200, `${value} is not under 200ms`);
+    }
+    for (const frames of keyframes(css)) {
+        const props = [...frames.body.matchAll(/([a-z-]+)\s*:/g)].map(m => m[1]);
+        assert.ok(props.every(p => p === "opacity" || p === "transform"), `${frames.name} animates ${props}`);
+    }
+});
+
+test("a button press scales to 0.97 and a view fades in over 120ms", () => {
+    const css = read("shell.css");
+    assert.match(css, /button:active:not\(:disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/);
+    assert.match(css, /button\s*\{[^}]*transition:\s*transform 140ms/);
+    assert.match(css, /\[data-view\]:not\(\[hidden\]\)\s*\{[^}]*animation:\s*view-in 120ms/);
+    assert.ok(keyframes(css).some(k => k.name === "view-in" && /opacity/.test(k.body)));
+});

@@ -37,6 +37,12 @@ h3 { margin: 1rem 0 0.4rem; font-size: 0.875rem; font-weight: 700; }
 
 button { height: 2.375rem; padding: 0 1.1rem; border: 1.5px solid var(--accent); border-radius: 0.55rem; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
+button { transition: transform 140ms ease-out; }
+button:active:not(:disabled) { transform: scale(0.97); }
+
+/* A view fades in when it is shown (it is hidden, then shown, by Nav). */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+[data-view]:not([hidden]) { animation: view-in 120ms ease-out; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
 input[type="checkbox"] { accent-color: var(--accent); }
 
