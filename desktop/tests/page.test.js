@@ -416,3 +416,12 @@ test("main.js gives the Scan screen matchMedia, and the controller starts the pa
     assert.match(controller, /Panel\.start\(/);
     assert.match(controller, /panel\.close\(false\)/);
 });
+
+test("no script uses an array method on a NodeList or HTMLCollection (the fake document returns arrays, a browser does not)", () => {
+    const methods = "find|findIndex|map|filter|some|every|reduce|slice|includes|indexOf|flatMap|sort";
+    const bad = new RegExp(`(querySelectorAll\\([^)]*\\)|\\.children|\\.childNodes)\\s*\\.(${methods})\\b`);
+    for (const file of fs.readdirSync(new URL("../src", import.meta.url)).filter(f => f.endsWith(".js"))) {
+        const line = read(file).split("\n").find(l => bad.test(l));
+        assert.ok(!line, `${file}: ${line && line.trim()}`);
+    }
+});

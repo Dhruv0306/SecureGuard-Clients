@@ -46,7 +46,7 @@
                 doc.documentElement.style.setProperty("--panel-top", `${Math.round(bar.getBoundingClientRect().bottom + 8)}px`);
             }
             describeBar();
-            const first = side.querySelectorAll("button").find(b => !b.disabled) || side.querySelector("input");
+            const first = Array.from(side.querySelectorAll("button")).find(b => !b.disabled) || side.querySelector("input");
             (first || bar).focus();
             announce();
         }
