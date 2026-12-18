@@ -153,8 +153,11 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
     button { transition: none; }
     button:active:not(:disabled) { transform: none; }
     .rise { animation: none; }
+    #sc-side { transition: none; }
     .bar i { animation: none; left: 34%; width: 26%; }
 }
+
+.scrim { display: none; }
 
 /* Below 860px (the window can go down to 720px): the toolbar is two rows and the
    navigation moves up as icons. header, .shell and the sidebar give their
@@ -175,5 +178,11 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
     .targets::after { order: 3; content: ""; flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.2rem 0.2rem auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
     .go { grid-area: go; margin-right: 1rem; }
     .views { grid-area: main; min-height: 0; padding: 1rem 1rem 1.5rem; }
-    #sc-side { display: none; }
+    /* What a scan checks, as a panel over the results; panel.js sets --panel-top
+       to the bottom of the bar and adds .shown. Closed, it is out of the tab
+       order (visibility), not only out of sight. */
+    #sc-side { position: fixed; z-index: 20; top: var(--panel-top, 7rem); left: 1rem; width: 18.75rem; max-width: calc(100% - 2rem); max-height: calc(100% - var(--panel-top, 7rem) - 1rem); overflow: auto; box-sizing: border-box; padding: 0.9rem 0.6rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--side); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s linear 160ms; }
+    #sc-side.shown { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+    #sc-side.shown.locked { opacity: 0.55; }
+    .scrim { display: block; position: fixed; z-index: 10; top: var(--panel-top, 7rem); right: 0; bottom: 0; left: 0; background: var(--ink); opacity: 0.3; }
 }

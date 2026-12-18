@@ -44,8 +44,9 @@ test("shell.css uses only colours defined in tokens.css and has no colour of its
     const defined = new Set([...tokens.matchAll(/--([a-z-]+)\s*:/g)].map(m => m[1]));
     const used = [...shell.matchAll(/var\(--([a-z-]+)/g)].map(m => m[1]);
     assert.ok(used.length > 20, "shell.css uses few tokens");
+    const layout = new Set(["panel-top"]); // a length that panel.js sets, not a colour
     for (const name of new Set(used)) {
-        assert.ok(defined.has(name), `--${name} is not defined in tokens.css`);
+        assert.ok(defined.has(name) || layout.has(name), `--${name} is not defined in tokens.css`);
     }
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(shell), "shell.css has a hex colour");
     assert.ok(!/\b(?:rgb|hsl|oklch)a?\(/.test(shell), "shell.css has a colour function");
@@ -395,4 +396,16 @@ test("the narrow bar shows its label and a chevron, and the navigation shows ico
     assert.match(block, /\.nav \.label\s*\{[^}]*clip:/);
     assert.ok(!/\.nav \.label\s*\{[^}]*display:\s*none/.test(block), "a hidden label has no name");
     assert.ok(!/aria-label="What this scan checks"/.test(page), "the bar's own label would hide its text from a screen reader");
+});
+
+test("the narrow panel is the sidebar block, fixed over the results, out of the tab order until shown, with a scrim behind it", () => {
+    const block = narrowCss();
+    assert.match(page, /<div id="sc-scrim" class="scrim" hidden><\/div>/);
+    assert.match(block, /#sc-side\s*\{[^}]*position:\s*fixed[^}]*visibility:\s*hidden/);
+    assert.match(block, /#sc-side\.shown\s*\{[^}]*visibility:\s*visible/);
+    assert.match(block, /\.scrim\s*\{[^}]*position:\s*fixed/);
+    assert.ok(!/#sc-side\s*\{[^}]*display:\s*none/.test(block), "a display:none panel could not be opened");
+    // Not drawn at all above 860px.
+    assert.match(read("shell.css"), /(^|\n)\.scrim\s*\{\s*display:\s*none/);
+    assert.match(read("shell.css"), /prefers-reduced-motion[^]*#sc-side\s*\{[^}]*transition:\s*none/);
 });
