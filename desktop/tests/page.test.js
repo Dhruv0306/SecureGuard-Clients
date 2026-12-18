@@ -251,3 +251,27 @@ test("the keyboard order follows the page: toolbar, sidebar, navigation, then th
     assert.ok(at.every(i => i >= 0), `a part is missing: ${at}`);
     assert.deepEqual(at, [...at].sort((a, b) => a - b));
 });
+
+// The smallest height, in rem, that a selector's rules declare (height or min-height).
+function declaredHeight(css, selector) {
+    let best = 0;
+    for (const [, list, body] of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+        if (!list.split(",").map(s => s.trim()).includes(selector)) continue;
+        for (const [, prop, value] of body.matchAll(/(?:^|;|\s)(min-height|height)\s*:\s*([\d.]+)rem/g)) {
+            best = Math.max(best, Number(value));
+        }
+    }
+    return best;
+}
+
+test("every control a person presses is at least 2.25rem (36px) high", () => {
+    const css = read("shell.css");
+    const targets = ["button", ".seg button", ".chip", ".rm", "button.lk", ".lnk", ".nav a", ".pl", ".opt", ".row-head"];
+    for (const selector of targets) {
+        assert.ok(declaredHeight(css, selector) >= 2.25, `${selector} declares ${declaredHeight(css, selector)}rem`);
+    }
+    // These take their height from the base button rule.
+    for (const selector of [".go", ".btn2"]) {
+        assert.ok(declaredHeight(css, "button") >= 2.25, selector);
+    }
+});
