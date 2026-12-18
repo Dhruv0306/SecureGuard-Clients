@@ -76,12 +76,19 @@ button.rm { color: var(--muted); }
 #sc-banner { display: flex; align-items: center; gap: 0.6rem; margin-top: 1rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--sus-bg); }
 #sc-banner svg { color: var(--sus); }
 .bar { position: relative; overflow: hidden; height: 0.25rem; margin-top: 1rem; border-radius: 0.125rem; background: var(--line); }
-.bar i { position: absolute; top: 0; bottom: 0; left: 34%; width: 26%; border-radius: 0.125rem; background: var(--accent); }
+.bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 0.125rem; background: var(--accent); animation: bar-move 1.6s ease-in-out infinite; }
+@keyframes bar-move { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1.1rem 0 0.4rem; }
 .chip { height: 2.25rem; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 1rem; background: transparent; color: var(--muted); font-size: 0.8125rem; }
 .chip.on { border-color: var(--accent); background: var(--tint); color: var(--accent); }
 
 #sc-list { margin: 0; padding: 0; list-style: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 160ms ease-out both; }
+.rise.r1 { animation-delay: 30ms; }
+.rise.r2 { animation-delay: 60ms; }
+.rise.r3 { animation-delay: 90ms; }
+.rise.r4 { animation-delay: 120ms; }
 .lead { padding: 0.9rem 0 0.2rem; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 .row { border-bottom: 1px solid var(--line); }
 .row-head { display: grid; grid-template-columns: 1.5rem 1fr 6.25rem 2.1rem; align-items: center; gap: 0.75rem; width: 100%; height: auto; min-height: 2.25rem; padding: 0.7rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 400; text-align: left; }

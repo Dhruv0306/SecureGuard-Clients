@@ -169,9 +169,11 @@
         return panel;
     }
 
-    function resultRow(doc, model) {
+    // `rise` is the place in the entrance (0 to 4), or -1 for no entrance.
+    function resultRow(doc, model, rise) {
         const item = doc.createElement("li");
         item.className = model.open ? `row ${model.verdict} open-row` : `row ${model.verdict}`;
+        if (rise >= 0) item.classList.add("rise", `r${rise}`);
         const head = button(doc, "row-head", { "data-row": model.key, "aria-expanded": model.open }, false,
             icon(doc, model.verdict === "bad" ? "bad" : "warn", 20), text(doc, "span", WORD[model.verdict], "sr"));
         const main = doc.createElement("div");
@@ -193,7 +195,12 @@
         els.list.setAttribute("aria-label", busy ? "Found so far" : "Results");
         const lead = busy ? [text(doc, "li", "Found so far", "lead")] : [];
         lead.forEach(item => item.setAttribute("aria-hidden", "true"));
-        els.list.replaceChildren(...lead, ...root.ScanState.rows(state).map(model => resultRow(doc, model)));
+        // The first rows rise in only when the screen enters a new phase (the
+        // list is drawn again on every change, and must not replay each time).
+        const phase = String(state.phase);
+        const fresh = !busy && els.list.getAttribute("data-phase") !== phase;
+        els.list.setAttribute("data-phase", phase);
+        els.list.replaceChildren(...lead, ...root.ScanState.rows(state).map((model, i) => resultRow(doc, model, fresh && i < 5 ? i : -1)));
     }
 
     function drawResults(doc, els, state) {

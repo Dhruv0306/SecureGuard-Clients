@@ -339,3 +339,14 @@ test("a button press scales to 0.97 and a view fades in over 120ms", () => {
     assert.match(css, /\[data-view\]:not\(\[hidden\]\)\s*\{[^}]*animation:\s*view-in 120ms/);
     assert.ok(keyframes(css).some(k => k.name === "view-in" && /opacity/.test(k.body)));
 });
+
+test("results rise 4px over 160ms and the progress bar moves by transform only", () => {
+    const css = read("shell.css");
+    const frames = Object.fromEntries(keyframes(css).map(k => [k.name, k.body]));
+    assert.match(frames.rise, /translateY\(4px\)/);
+    assert.match(css, /\.rise\s*\{[^}]*animation:\s*rise 160ms/);
+    for (const i of [1, 2, 3, 4]) assert.match(css, new RegExp(`\\.rise\\.r${i}\\s*\\{[^}]*animation-delay:\\s*${i * 30}ms`));
+    assert.match(css, /\.bar i\s*\{[^}]*animation:\s*bar-move[^;]*infinite/);
+    assert.match(frames["bar-move"], /transform/);
+    assert.ok(!/\.bar i\s*\{[^}]*left:\s*34%/.test(css), "the bar still moves with left");
+});
