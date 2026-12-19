@@ -80,3 +80,22 @@ test("the new documents contain no em dash or en dash", () => {
         assert.ok(!/[\u2013\u2014]/.test(read(file)), `${file} contains a dash`);
     }
 });
+
+test("every class the components section names has a rule in shell.css", () => {
+    const classes = unique([...section(doc(), "Components").matchAll(/`\.([a-z][\w-]*)`/g)].map(m => m[1]));
+    assert.ok(classes.length >= 20, `only ${classes.length} classes are named`);
+    for (const name of classes) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(css), `.${name} is named in the document but has no rule`);
+    }
+});
+
+test("the layout numbers in the document are in shell.css, and the breakpoint is the one panel.js asks for", () => {
+    const layout = section(doc(), "Layout");
+    const values = unique([...layout.matchAll(/`([\d.]+(?:rem|px))`/g)].map(m => m[1]));
+    assert.ok(values.length >= 6, "the layout section names too few numbers");
+    for (const value of values) {
+        assert.ok(css.includes(value), `${value} is in the document but not in shell.css`);
+    }
+    const asked = read("desktop/src/panel.js").match(/\(max-width: ([\d.]+px)\)/)[1];
+    assert.ok(layout.includes(`\`${asked}\``), `the document does not name the breakpoint ${asked}`);
+});

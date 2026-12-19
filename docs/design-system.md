@@ -82,3 +82,65 @@ Controls are rounded by role, with one pixel borders in `--line`.
 | `0.55rem` | Buttons, fields, the band |
 | `0.6rem` | The mode switch, the bar for what a scan checks, the narrow panel |
 | `1rem` | Chips |
+
+## Layout
+
+The page is a column: a toolbar of `3.875rem`, then the shell, a grid of the sidebar (`14.75rem` wide) and the
+views. The sidebar holds what a scan checks (Scan only) and, pinned to its foot, the navigation. The views
+scroll on their own, so the toolbar and sidebar never move. The brand has a minimum width of `11.25rem`.
+
+Controls are at least `2.25rem` high (36 px); a button is `2.375rem`. This is the target size rule for every
+control a person presses: mode buttons, chips, remove buttons, text links, navigation links, options, result
+rows and the label around a checkbox.
+
+Below `859.98px` (the window can go down to 720 px) the layout changes, and `panel.js` asks for the same width:
+
+- The toolbar becomes two rows. Row one is the brand, the mode switch and the four navigation icons. Row two is
+  the bar for what a scan checks, with a label and a chevron, and the Scan button. The navigation shows icons
+  only; each link keeps its name and a tooltip.
+- The sidebar block becomes a panel of `18.75rem` that opens under the bar, over a scrim. See "Components".
+
+Rules that hold everywhere: sizes are in rem; colours come only from tokens; nothing is hidden by colour alone;
+text is set with `textContent`, never as markup.
+
+## Components
+
+Class names are as in `shell.css`. Every screen is built from these.
+
+**Toolbar (Scan only).** The mode switch `.seg` is a radio group of Quick, Full and Custom: one tab stop, arrow
+keys move between modes, the chosen button is `.on`, and the whole switch is `.off` (dimmed, locked) while a scan
+runs. The bar `.targets` shows a folder icon and what the scan covers, with the full text in its `title`.
+The Scan button `.go` becomes `.go.cancel` (outline) while a scan runs.
+
+**Buttons.** The default `button` is filled with `--accent`, `2.375rem` high, 700 weight; disabled is half
+opacity. `.btn2` is the outline version, `.lk` is a text link with a 36 px target, `.lnk` and `.add` are text
+buttons with an icon, and `.rm` is the small remove button with a 36 px square target. A press scales a button to
+0.97.
+
+**Fields.** Text and password inputs are `2.375rem` high with a `--line` border; the focus ring is the same
+2 px `--accent` ring as everywhere. A checkbox sits in a `.hit` label that makes a 36 px target.
+
+**Sidebar.** `.side-title` heads the block. A place row `.pl` is a button with a tick box; a read-only row
+`.ro` (Full scan) has none. `.opt` is a labelled option such as "Include subfolders". The block is `.locked`
+(dimmed) while a scan runs.
+
+**Result.** The sentence under the headline is announced politely. Chips `.chip` filter by place, with `.on` for
+the chosen one. A result row `.row` has a head `.row-head` (verdict icon, `.name`, `.reason`, `.place`,
+`.score`) and opens in place to `.open`, with a list of every reason and `.det`, the path and the SHA-256; one row is
+open at a time. The verdict of a single file is `.verd` with `.bad`, `.sus` or `.ok`, a shape, the word in
+`.word` and the score in `.s`.
+
+**Status.** The band `#sc-banner` explains a scan that stopped early. The progress bar `.bar` is a thin track
+with a segment `.bar i` that moves while a scan runs. A status line `.msg` is plain text; `.msg.err` adds an
+error icon.
+
+**History.** One saved result is `.hist`: icon, file name, short SHA-256, verdict word, score. The icon is a
+cross, a triangle or a tick, and the colour follows `.bad`, `.sus` or `.ok`.
+
+**Site blocking.** The list head `.listhead` holds Select all, the count and "Unblock selected". A blocked
+domain is `.domain`: a `.hit` checkbox, the name `.dname` and an Unblock `.lk`. Calls to the helper are queued
+and run one at a time, so the hosts file is written in order.
+
+**Narrow panel.** `#sc-side` is the sidebar block as a panel, shown with `.shown` and out of the keyboard order
+when closed. `.scrim` dims the results behind it. It closes with Escape, a click on the scrim, the bar, or when
+focus leaves it.
