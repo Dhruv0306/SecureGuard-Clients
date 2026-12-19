@@ -1,0 +1,82 @@
+// Keeps the documents in step with the code they describe. Plain Node, no
+// dependencies: run with `node --test "desktop/tests/**/*.test.js"`.
+// A document that disagrees with tokens.css, shell.css or a script fails here
+// until one of them is changed.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { parseTokens, toRgb, contrast } from "./oklch.js";
+
+const repo = new URL("../../", import.meta.url);
+const read = path => fs.readFileSync(new URL(path, repo), "utf8");
+const exists = path => fs.existsSync(new URL(path, repo));
+const unique = list => [...new Set(list)];
+
+const DESIGN = "docs/design-system.md";
+const doc = () => read(DESIGN);
+
+// The text of one `## ` section of a Markdown file, from its heading to the next.
+function section(text, title) {
+    const start = text.indexOf(`\n## ${title}`);
+    assert.ok(start >= 0, `no "## ${title}" section`);
+    const next = text.indexOf("\n## ", start + 1);
+    return text.slice(start, next < 0 ? text.length : next);
+}
+
+const css = read("desktop/src/shell.css");
+const tokens = parseTokens(read("desktop/src/tokens.css"));
+const PAIRS = [
+    ["ink", "bg"], ["ink", "side"], ["ink", "bad-bg"], ["ink", "sus-bg"],
+    ["muted", "bg"], ["muted", "side"],
+    ["accent", "bg"], ["accent", "tint"], ["accent-ink", "accent"],
+    ["bad", "bg"], ["bad", "bad-bg"], ["sus", "bg"], ["sus", "sus-bg"], ["ok", "bg"],
+];
+
+test("every colour token is in the design document with its OKLCH value and hex fallback", () => {
+    const text = section(doc(), "Colour");
+    for (const name of Object.keys(tokens.oklch)) {
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${name}\``));
+        assert.ok(row, `--${name} has no row in the colour table`);
+        const { l, c, h } = tokens.oklch[name];
+        assert.ok(row.includes(`oklch(${l} ${c} ${h})`), `--${name}: the OKLCH value differs from tokens.css`);
+        assert.ok(row.includes(tokens.hex[name]), `--${name}: the hex fallback differs from tokens.css`);
+    }
+});
+
+test("every text pair is in the document with the ratio the code computes, to one decimal", () => {
+    const text = section(doc(), "Colour");
+    for (const [fg, bg] of PAIRS) {
+        const ratio = contrast(toRgb(tokens.oklch[fg]), toRgb(tokens.oklch[bg])).toFixed(1);
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${fg}\` on \`--${bg}\``));
+        assert.ok(row, `no contrast row for --${fg} on --${bg}`);
+        assert.ok(row.includes(`| ${ratio} |`), `--${fg} on --${bg} should read ${ratio}: ${row}`);
+    }
+});
+
+// The values a section names in backticks, such as `0.8125rem` or `700`.
+const ticks = text => unique([...text.matchAll(/`([\d.]+(?:rem)?)`/g)].map(m => m[1]));
+const used = (property, unit = "") => unique([...css.matchAll(new RegExp(`${property}:\\s*([\\d.]+)${unit}`, "g"))].map(m => m[1] + unit));
+
+test("the type scale, weights and radii in the document are exactly the ones shell.css uses", () => {
+    const text = doc();
+    const sizes = ticks(section(text, "Type")).filter(v => v.endsWith("rem"));
+    assert.deepEqual(sizes.sort(), used("font-size", "rem").sort(), "font sizes");
+    const weights = ticks(section(text, "Type")).filter(v => /^[1-9]00$/.test(v));
+    assert.deepEqual(weights.sort(), used("font-weight").sort(), "font weights");
+    const radii = ticks(section(text, "Shape")).filter(v => v.endsWith("rem"));
+    assert.deepEqual(radii.sort(), used("border-radius", "rem").sort(), "radii");
+});
+
+test("the font and its licence are named", () => {
+    const type = section(doc(), "Type");
+    assert.match(type, /Hanken Grotesk/);
+    assert.match(type, /SIL Open Font License/i);
+    assert.match(type, /desktop\/src\/fonts\/OFL\.txt/);
+});
+
+test("the new documents contain no em dash or en dash", () => {
+    for (const file of ["docs/design-system.md", "desktop/tests/docs.test.js"].filter(exists)) {
+        assert.ok(!/[\u2013\u2014]/.test(read(file)), `${file} contains a dash`);
+    }
+});
