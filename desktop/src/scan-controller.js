@@ -122,7 +122,12 @@
 
         const log = (...args) => (env.log || (() => {}))(...args);
         const scanning = () => ui.phase === "scanning";
-        const notify = () => (env.onScanChange || (() => {}))(scanning());
+        // The narrow layout's panel (nothing when the page gives no matchMedia).
+        const panel = env.matchMedia ? root.Panel.start({ doc, matchMedia: env.matchMedia }) : null;
+        const notify = () => {
+            if (scanning() && panel) panel.close(false);
+            (env.onScanChange || (() => {}))(scanning());
+        };
 
         // Runs the scan the screen has chosen. A full scan is confirmed first.
         async function runScan() {

@@ -44,8 +44,9 @@ test("shell.css uses only colours defined in tokens.css and has no colour of its
     const defined = new Set([...tokens.matchAll(/--([a-z-]+)\s*:/g)].map(m => m[1]));
     const used = [...shell.matchAll(/var\(--([a-z-]+)/g)].map(m => m[1]);
     assert.ok(used.length > 20, "shell.css uses few tokens");
+    const layout = new Set(["panel-top"]); // a length that panel.js sets, not a colour
     for (const name of new Set(used)) {
-        assert.ok(defined.has(name), `--${name} is not defined in tokens.css`);
+        assert.ok(defined.has(name) || layout.has(name), `--${name} is not defined in tokens.css`);
     }
     assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(shell), "shell.css has a hex colour");
     assert.ok(!/\b(?:rgb|hsl|oklch)a?\(/.test(shell), "shell.css has a colour function");
@@ -81,7 +82,7 @@ test("every view in the page has a link, and the Scan view is there once", () =>
 
 test("the scripts load in the order they depend on each other, and main.js starts the navigation", () => {
     const scripts = [...page.matchAll(/<script\s+src="([^"]+)"/g)].map(m => m[1]);
-    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
+    assert.deepEqual(scripts, ["icons.js", "scan-view.js", "view-model.js", "nav.js", "scan-state.js", "scan-screen.js", "panel.js", "scan-controller.js", "history-page.js", "signatures-page.js", "blocking-page.js", "main.js"]);
     assert.match(main, /Nav\.start\(window\)/);
     assert.match(main, /ScanController\.start\(/);
 });
@@ -130,13 +131,13 @@ test("no source file of the page contains an em dash or an en dash", () => {
 test("the Site blocking view holds the status, the domain form, the list and the note", () => {
     const block = viewBlock("blocking");
     const ids = idsIn(block);
-    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list", "bl-all", "bl-unblock-selected"]) {
+    for (const id of ["bl-lead", "bl-enable", "bl-status", "bl-domain", "bl-block", "bl-count", "bl-list", "bl-all-hit", "bl-all", "bl-unblock-selected"]) {
         assert.ok(ids.includes(id), `#${id} is not in the Site blocking view`);
     }
     assert.match(block, /<h1>Site blocking\.<\/h1>/);
     assert.match(block, /only process that writes the hosts file\./);
     assert.match(block, /id="bl-status"[^>]*role="status"/);
-    for (const name of ["domain", "dname", "foot", "listhead"]) {
+    for (const name of ["domain", "dname", "foot", "listhead", "hit"]) {
         assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(read("shell.css")), `no rule for .${name}`);
     }
 });
@@ -234,4 +235,193 @@ test("the sidebar's Add a folder and the check-a-file links are in the accent co
 
 test("a hint in the sidebar lines up with the titles and rows around it", () => {
     assert.match(read("shell.css"), /\.side-block \.hint\s*\{[^}]*padding:\s*0 0\.5rem/);
+});
+
+test("every control has a 2px accent focus ring, and no rule removes the ring without a replacement", () => {
+    const css = read("shell.css");
+    assert.match(css, /a:focus-visible[^{]*\{[^}]*outline:\s*2px solid var\(--accent\)/);
+    for (const part of ["button:focus-visible", "input:focus-visible", "[tabindex]:focus-visible"]) {
+        assert.ok(css.includes(part), `${part} has no ring`);
+    }
+    assert.ok(!/outline:\s*(none|0)\b/.test(css), "a rule removes the outline");
+});
+
+test("the keyboard order follows the page: toolbar, sidebar, navigation, then the views", () => {
+    const order = ['id="sc-mode"', 'id="sc-targets"', 'id="sc-go"', 'id="sc-side"', "<nav", '<main class="views"'];
+    const at = order.map(part => page.indexOf(part));
+    assert.ok(at.every(i => i >= 0), `a part is missing: ${at}`);
+    assert.deepEqual(at, [...at].sort((a, b) => a - b));
+});
+
+// The smallest height, in rem, that a selector's rules declare (height or min-height).
+function declaredHeight(css, selector) {
+    let best = 0;
+    for (const [, list, body] of css.matchAll(/([^{}@]+)\{([^{}]*)\}/g)) {
+        if (!list.split(",").map(s => s.trim()).includes(selector)) continue;
+        for (const [, prop, value] of body.matchAll(/(?:^|;|\s)(min-height|height)\s*:\s*([\d.]+)rem/g)) {
+            best = Math.max(best, Number(value));
+        }
+    }
+    return best;
+}
+
+test("every control a person presses is at least 2.25rem (36px) high", () => {
+    const css = read("shell.css");
+    const targets = ["button", ".seg button", ".chip", ".rm", "button.lk", ".lnk", ".nav a", ".pl", ".opt", ".row-head", ".hit"];
+    for (const selector of targets) {
+        assert.ok(declaredHeight(css, selector) >= 2.25, `${selector} declares ${declaredHeight(css, selector)}rem`);
+    }
+    // These take their height from the base button rule.
+    for (const selector of [".go", ".btn2"]) {
+        assert.ok(declaredHeight(css, "button") >= 2.25, selector);
+    }
+});
+
+test("each navigation link has a label that a narrow layout can hide from the eye but not from a screen reader, and a tooltip", () => {
+    const links = [...page.matchAll(/<a\s+href="#[a-z]+"[^>]*>[\s\S]*?<\/a>/g)].map(m => m[0]);
+    assert.equal(links.length, 4);
+    for (const link of links) {
+        assert.match(link, /<span class="label">[^<]+<\/span>/, link);
+        assert.match(link, /\stitle="[^"]+"/, link);
+    }
+    assert.match(read("shell.css"), /\.nav \.label/);
+});
+
+test("every control in the page markup has a name, apart from the two a script fills in", () => {
+    const filled = new Set(["sc-go", "bl-unblock-selected"]);
+    for (const [tag] of page.matchAll(/<button[^>]*>[\s\S]*?<\/button>/g)) {
+        const id = (tag.match(/\sid="([^"]+)"/) || [])[1];
+        const text = tag.replace(/<[^>]*>/g, "").trim();
+        assert.ok(filled.has(id) || text !== "" || /aria-label="[^"]+"/.test(tag), `a button has no name: ${tag.slice(0, 60)}`);
+    }
+    for (const [tag] of page.matchAll(/<input[^>]*>/g)) {
+        assert.match(tag, /aria-label="[^"]+"/, `an input has no name: ${tag.slice(0, 60)}`);
+    }
+});
+
+// --- motion ---
+
+// The text between the braces after `at`, counting nested braces.
+function blockAfter(css, at) {
+    let depth = 0;
+    for (let i = css.indexOf("{", at); i < css.length; i += 1) {
+        if (css[i] === "{") depth += 1;
+        if (css[i] === "}") depth -= 1;
+        if (depth === 0) return css.slice(css.indexOf("{", at) + 1, i);
+    }
+    return "";
+}
+const keyframes = css => [...css.matchAll(/@keyframes\s+([\w-]+)/g)].map(m => ({ name: m[1], body: blockAfter(css, m.index) }));
+const motionValues = (css, prop) => [...css.matchAll(new RegExp(`(?:^|[;{\\s])${prop}\\s*:\\s*([^;}]+)`, "g"))].map(m => m[1].trim());
+
+test("motion is short, animates only opacity and transform, and never uses transition: all", () => {
+    const css = read("shell.css");
+    for (const value of motionValues(css, "transition")) {
+        assert.ok(!/\ball\b/.test(value), `transition: ${value}`);
+        for (const part of value.split(",")) {
+            const [property] = part.trim().split(/\s+/);
+            assert.ok(["opacity", "transform", "visibility", "none"].includes(property), `transition animates ${property}`);
+        }
+    }
+    for (const value of [...motionValues(css, "transition"), ...motionValues(css, "animation")]) {
+        if (/\binfinite\b/.test(value)) continue; // the progress bar loops
+        for (const [, ms] of value.matchAll(/(\d+)ms/g)) assert.ok(Number(ms) < 200, `${value} is not under 200ms`);
+    }
+    for (const frames of keyframes(css)) {
+        const props = [...frames.body.matchAll(/([a-z-]+)\s*:/g)].map(m => m[1]);
+        assert.ok(props.every(p => p === "opacity" || p === "transform"), `${frames.name} animates ${props}`);
+    }
+});
+
+test("a button press scales to 0.97 and a view fades in over 120ms", () => {
+    const css = read("shell.css");
+    assert.match(css, /button:active:not\(:disabled\)\s*\{[^}]*transform:\s*scale\(0\.97\)/);
+    assert.match(css, /button\s*\{[^}]*transition:\s*transform 140ms/);
+    assert.match(css, /\[data-view\]:not\(\[hidden\]\)\s*\{[^}]*animation:\s*view-in 120ms/);
+    assert.ok(keyframes(css).some(k => k.name === "view-in" && /opacity/.test(k.body)));
+});
+
+test("results rise 4px over 160ms and the progress bar moves by transform only", () => {
+    const css = read("shell.css");
+    const frames = Object.fromEntries(keyframes(css).map(k => [k.name, k.body]));
+    assert.match(frames.rise, /translateY\(4px\)/);
+    assert.match(css, /\.rise\s*\{[^}]*animation:\s*rise 160ms/);
+    for (const i of [1, 2, 3, 4]) assert.match(css, new RegExp(`\\.rise\\.r${i}\\s*\\{[^}]*animation-delay:\\s*${i * 30}ms`));
+    assert.match(css, /\.bar i\s*\{[^}]*animation:\s*bar-move[^;]*infinite/);
+    assert.match(frames["bar-move"], /transform/);
+    const normal = css.slice(0, css.indexOf("@media (prefers-reduced-motion"));
+    assert.ok(!/\.bar i\s*\{[^}]*left:\s*34%/.test(normal), "the bar still moves with left");
+});
+
+test("with reduced motion the press, the rise and the bar stand still, and only the short fade stays", () => {
+    const css = read("shell.css");
+    const at = css.indexOf("@media (prefers-reduced-motion: reduce)");
+    assert.ok(at >= 0, "no reduced-motion block");
+    const block = blockAfter(css, at);
+    assert.match(block, /button:active:not\(:disabled\)\s*\{[^}]*transform:\s*none/);
+    assert.match(block, /\.rise\s*\{[^}]*animation:\s*none/);
+    assert.match(block, /\.bar i\s*\{[^}]*animation:\s*none/);
+    // Every animation the file defines, apart from the fade, is switched off there.
+    const named = [...css.matchAll(/animation:\s*([\w-]+)/g)].map(m => m[1]).filter(n => n !== "view-in" && n !== "none");
+    for (const name of new Set(named)) {
+        assert.ok(["rise", "bar-move", "panel-in"].includes(name), `${name} is not covered by the reduced-motion block`);
+    }
+    assert.ok(!/view-in/.test(block), "the fade should stay");
+});
+
+// --- the narrow layout ---
+
+const NARROW = "@media (max-width: 859.98px)";
+const narrowCss = () => {
+    const css = read("shell.css");
+    const at = css.indexOf(NARROW);
+    assert.ok(at >= 0, `shell.css has no ${NARROW}`);
+    return blockAfter(css, at);
+};
+
+test("below 860px the toolbar is two rows of grid areas and the sidebar and shell give way to them", () => {
+    const block = narrowCss();
+    assert.match(block, /grid-template-areas:\s*"brand mode nav"\s*"bar bar go"\s*"main main main"/);
+    assert.match(block, /\.toolbar,\s*\.shell,\s*\.sidebar\s*\{[^}]*display:\s*contents/);
+    assert.ok(!/\bnav\s*\{[^}]*display:\s*contents/.test(block) && !/\.views\s*\{[^}]*display:\s*contents/.test(block), "nav and main keep their boxes");
+    for (const [selector, area] of [[".brand", "brand"], [".seg", "mode"], [".nav", "nav"], [".targets", "bar"], [".go", "go"], [".views", "main"]]) {
+        assert.match(block, new RegExp(`${selector.replace(".", "\\.")}\\s*\\{[^}]*grid-area:\\s*${area}`), `${selector} has no area`);
+    }
+});
+
+test("the narrow bar shows its label and a chevron, and the navigation shows icons only without losing its names", () => {
+    const block = narrowCss();
+    assert.match(block, /\.targets::before\s*\{[^}]*content:\s*"What a scan checks"/);
+    assert.match(block, /\.targets::after\s*\{/);
+    assert.match(block, /\.nav \.label\s*\{[^}]*clip:/);
+    assert.ok(!/\.nav \.label\s*\{[^}]*display:\s*none/.test(block), "a hidden label has no name");
+    assert.ok(!/aria-label="What this scan checks"/.test(page), "the bar's own label would hide its text from a screen reader");
+});
+
+test("the narrow panel is the sidebar block, fixed over the results, out of the tab order until shown, with a scrim behind it", () => {
+    const block = narrowCss();
+    assert.match(page, /<div id="sc-scrim" class="scrim" hidden><\/div>/);
+    assert.match(block, /#sc-side\s*\{[^}]*position:\s*fixed[^}]*visibility:\s*hidden/);
+    assert.match(block, /#sc-side\.shown\s*\{[^}]*visibility:\s*visible/);
+    assert.match(block, /\.scrim\s*\{[^}]*position:\s*fixed/);
+    assert.ok(!/#sc-side\s*\{[^}]*display:\s*none/.test(block), "a display:none panel could not be opened");
+    // Not drawn at all above 860px.
+    assert.match(read("shell.css"), /(^|\n)\.scrim\s*\{\s*display:\s*none/);
+    assert.match(read("shell.css"), /prefers-reduced-motion[^]*#sc-side\s*\{[^}]*transition:\s*none/);
+});
+
+test("main.js gives the Scan screen matchMedia, and the controller starts the panel and closes it when a scan starts", () => {
+    assert.match(main, /matchMedia:\s*query\s*=>\s*window\.matchMedia\(query\)/);
+    const controller = read("scan-controller.js");
+    assert.match(controller, /Panel\.start\(/);
+    assert.match(controller, /panel\.close\(false\)/);
+});
+
+test("no script uses an array method on a NodeList or HTMLCollection (the fake document returns arrays, a browser does not)", () => {
+    const methods = "find|findIndex|map|filter|some|every|reduce|slice|includes|indexOf|flatMap|sort";
+    const bad = new RegExp(`(querySelectorAll\\([^)]*\\)|\\.children|\\.childNodes)\\s*\\.(${methods})\\b`);
+    for (const file of fs.readdirSync(new URL("../src", import.meta.url)).filter(f => f.endsWith(".js"))) {
+        const line = read(file).split("\n").find(l => bad.test(l));
+        assert.ok(!line, `${file}: ${line && line.trim()}`);
+    }
 });

@@ -21,8 +21,14 @@ body {
 .sidebar { display: flex; flex-direction: column; padding: 1.1rem 0.85rem; background: var(--side); border-right: 1px solid var(--line); }
 .nav { margin-top: auto; padding-top: 0.6rem; border-top: 1px solid var(--line); }
 .nav a { display: flex; align-items: center; gap: 0.65rem; height: 2.25rem; padding: 0 0.5rem; border-radius: 0.45rem; color: var(--muted); font-weight: 500; text-decoration: none; }
+.nav .label { white-space: nowrap; }
 .nav a[aria-current="page"] { background: var(--tint); color: var(--accent); font-weight: 600; }
 .views { min-width: 0; overflow: auto; padding: 1.6rem 2rem 2rem; }
+
+/* Focus: one clear ring on every control. Rows and chips draw it inside so a
+   neighbour or the edge of the list never clips it. */
+a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.chip:focus-visible, .row-head:focus-visible, .pl:focus-visible { outline-offset: -2px; }
 
 h1 { margin: 0 0 0.4rem; font-size: 1.5625rem; line-height: 1.2; font-weight: 700; }
 h2 { margin: 1.6rem 0 0.5rem; font-size: 1rem; font-weight: 700; }
@@ -31,13 +37,19 @@ h3 { margin: 1rem 0 0.4rem; font-size: 0.875rem; font-weight: 700; }
 
 button { height: 2.375rem; padding: 0 1.1rem; border: 1.5px solid var(--accent); border-radius: 0.55rem; background: var(--accent); color: var(--accent-ink); font: inherit; font-weight: 700; cursor: pointer; }
 button:disabled { opacity: 0.5; cursor: default; }
+button { transition: transform 140ms ease-out; }
+button:active:not(:disabled) { transform: scale(0.97); }
+
+/* A view fades in when it is shown (it is hidden, then shown, by Nav). */
+@keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
+[data-view]:not([hidden]) { animation: view-in 120ms ease-out; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--accent-ink); color: var(--ink); font: inherit; }
 input[type="checkbox"] { accent-color: var(--accent); }
 
 /* The Scan screen: toolbar controls, sidebar block, sentence, chips and rows. */
 .brand { min-width: 11.25rem; }
 .seg { display: flex; flex: none; padding: 0.2rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--side); }
-.seg button { height: auto; padding: 0.45rem 0.9rem; border: 0; border-radius: 0.45rem; background: transparent; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
+.seg button { height: auto; min-height: 2.25rem; padding: 0 0.9rem; border: 0; border-radius: 0.45rem; background: transparent; color: var(--muted); font-size: 0.8125rem; font-weight: 600; }
 .seg button.on { background: var(--accent-ink); color: var(--ink); box-shadow: 0 1px 2px var(--line); }
 .seg.off { opacity: 0.55; }
 .targets { flex: 1; min-width: 0; display: flex; align-items: center; gap: 0.5rem; height: 2.375rem; margin: 0 0.9rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--accent-ink); color: var(--muted); }
@@ -51,28 +63,35 @@ input[type="checkbox"] { accent-color: var(--accent); }
 .pl .n, .ro .n { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .pl .cb { margin-left: auto; }
 button.pl, button.lnk, button.rm { height: auto; border: 0; background: transparent; color: var(--ink); font: inherit; text-align: left; }
-.rm { margin-left: auto; padding: 0.25rem; color: var(--muted); }
+.rm { display: inline-flex; align-items: center; justify-content: center; min-width: 2.25rem; min-height: 2.25rem; margin-left: auto; padding: 0; color: var(--muted); }
 .add, .lnk { color: var(--accent); font-weight: 600; }
 button.add, button.lnk { color: var(--accent); }
 button.rm { color: var(--muted); }
 .side-block .hint { margin: 0.2rem 0 0.4rem; padding: 0 0.5rem; }
-.lnk { display: inline-flex; align-items: center; gap: 0.6rem; margin: 0.8rem 0.5rem 0; padding: 0; font-size: 0.8125rem; }
-.opt { display: flex; align-items: center; gap: 0.55rem; margin: 0.7rem 0.5rem 0; color: var(--muted); font-size: 0.8125rem; }
+.lnk { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 2.25rem; margin: 0.4rem 0.5rem 0; padding: 0; font-size: 0.8125rem; }
+.opt { display: flex; align-items: center; gap: 0.55rem; min-height: 2.25rem; margin: 0.3rem 0.5rem 0; color: var(--muted); font-size: 0.8125rem; }
 .locked { opacity: 0.55; }
 
 .sub { margin: 0.4rem 0 0; color: var(--muted); line-height: 1.5; }
 #sc-banner { display: flex; align-items: center; gap: 0.6rem; margin-top: 1rem; padding: 0.6rem 0.9rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--sus-bg); }
 #sc-banner svg { color: var(--sus); }
 .bar { position: relative; overflow: hidden; height: 0.25rem; margin-top: 1rem; border-radius: 0.125rem; background: var(--line); }
-.bar i { position: absolute; top: 0; bottom: 0; left: 34%; width: 26%; border-radius: 0.125rem; background: var(--accent); }
+.bar i { position: absolute; top: 0; bottom: 0; left: 0; width: 30%; border-radius: 0.125rem; background: var(--accent); animation: bar-move 1.6s ease-in-out infinite; }
+@keyframes bar-move { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
 .chips { display: flex; flex-wrap: wrap; gap: 0.4rem; margin: 1.1rem 0 0.4rem; }
-.chip { height: 2rem; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 1rem; background: transparent; color: var(--muted); font-size: 0.8125rem; }
+.chip { height: 2.25rem; padding: 0 0.9rem; border: 1px solid var(--line); border-radius: 1rem; background: transparent; color: var(--muted); font-size: 0.8125rem; }
 .chip.on { border-color: var(--accent); background: var(--tint); color: var(--accent); }
 
 #sc-list { margin: 0; padding: 0; list-style: none; }
+@keyframes rise { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise 160ms ease-out both; }
+.rise.r1 { animation-delay: 30ms; }
+.rise.r2 { animation-delay: 60ms; }
+.rise.r3 { animation-delay: 90ms; }
+.rise.r4 { animation-delay: 120ms; }
 .lead { padding: 0.9rem 0 0.2rem; font-size: 0.8125rem; font-weight: 700; color: var(--muted); }
 .row { border-bottom: 1px solid var(--line); }
-.row-head { display: grid; grid-template-columns: 1.5rem 1fr 6.25rem 2.1rem; align-items: center; gap: 0.75rem; width: 100%; height: auto; padding: 0.7rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 400; text-align: left; }
+.row-head { display: grid; grid-template-columns: 1.5rem 1fr 6.25rem 2.1rem; align-items: center; gap: 0.75rem; width: 100%; height: auto; min-height: 2.25rem; padding: 0.7rem 0; border: 0; background: transparent; color: var(--ink); font: inherit; font-weight: 400; text-align: left; }
 .row.bad svg, .row.bad .score { color: var(--bad); }
 .row.sus svg, .row.sus .score { color: var(--sus); }
 .row .main { min-width: 0; }
@@ -111,7 +130,7 @@ button.rm { color: var(--muted); }
 .act input { flex: 1; min-width: 12rem; max-width: 30rem; }
 #sg-sync { display: inline-flex; align-items: center; gap: 0.5rem; }
 button.btn2 { background: transparent; color: var(--accent); }
-button.lk { height: auto; padding: 0; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
+button.lk { height: auto; min-height: 2.25rem; padding: 0 0.5rem; border: 0; background: transparent; color: var(--accent); font-weight: 600; }
 .msg { display: flex; align-items: flex-start; gap: 0.5rem; margin: 0.4rem 0; color: var(--muted); font-size: 0.8125rem; overflow-wrap: anywhere; }
 .msg.err { color: var(--ink); }
 .msg svg { flex: none; color: var(--bad); }
@@ -121,9 +140,49 @@ h2.key-title { margin-top: 1.4rem; font-size: 0.8125rem; color: var(--muted); }
 section[data-view="blocking"] { display: flex; flex-direction: column; min-height: 100%; }
 .foot { margin: auto 0 0; padding-top: 1.4rem; color: var(--muted); font-size: 0.8125rem; }
 #bl-list { margin: 0; padding: 0; list-style: none; }
-.domain { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.65rem 0; border-bottom: 1px solid var(--line); }
+.domain { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.15rem 0; border-bottom: 1px solid var(--line); }
 .dname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .listhead { display: flex; align-items: center; gap: 0.75rem; margin: 1.4rem 0 0.4rem; }
 .listhead h2.key-title { flex: 1; margin: 0; }
-.listhead input[hidden], .listhead button[hidden] { display: none; }
 .domain .lk { flex: none; }
+.hit { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 2.25rem; min-height: 2.25rem; cursor: pointer; }
+.hit input { width: 1.125rem; height: 1.125rem; margin: 0; }
+
+/* The system asks for less motion: nothing moves; the short fade of a view stays. */
+@media (prefers-reduced-motion: reduce) {
+    button { transition: none; }
+    button:active:not(:disabled) { transform: none; }
+    .rise { animation: none; }
+    #sc-side { transition: none; }
+    .bar i { animation: none; left: 34%; width: 26%; }
+}
+
+.scrim { display: none; }
+
+/* Below 860px (the window can go down to 720px): the toolbar is two rows and the
+   navigation moves up as icons. header, .shell and the sidebar give their
+   children to the body grid; nav and main keep their boxes. The panel for what a
+   scan checks is added below. Keep 859.98px in step with panel.js. */
+@media (max-width: 859.98px) {
+    body { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto minmax(0, 1fr); grid-template-areas: "brand mode nav" "bar bar go" "main main main"; gap: 0.6rem 0.75rem; padding-top: 0.6rem; }
+    .toolbar, .shell, .sidebar { display: contents; }
+    .brand { grid-area: brand; min-width: 0; padding-left: 1rem; }
+    .seg { grid-area: mode; justify-self: start; }
+    .nav { grid-area: nav; display: flex; gap: 0.25rem; margin: 0; padding: 0 1rem 0 0; border: 0; }
+    .nav a { justify-content: center; width: 2.25rem; padding: 0; }
+    .nav .label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+    .targets { grid-area: bar; margin: 0 0 0 1rem; }
+    .targets svg { order: 0; }
+    .targets::before { order: 1; content: "What a scan checks"; color: var(--ink); font-weight: 700; white-space: nowrap; }
+    .targets .t { order: 2; }
+    .targets::after { order: 3; content: ""; flex: none; width: 0.45rem; height: 0.45rem; margin: 0 0.2rem 0.2rem auto; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+    .go { grid-area: go; margin-right: 1rem; }
+    .views { grid-area: main; min-height: 0; padding: 1rem 1rem 1.5rem; }
+    /* What a scan checks, as a panel over the results; panel.js sets --panel-top
+       to the bottom of the bar and adds .shown. Closed, it is out of the tab
+       order (visibility), not only out of sight. */
+    #sc-side { position: fixed; z-index: 20; top: var(--panel-top, 7rem); left: 1rem; width: 18.75rem; max-width: calc(100% - 2rem); max-height: calc(100% - var(--panel-top, 7rem) - 1rem); overflow: auto; box-sizing: border-box; padding: 0.9rem 0.6rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--side); opacity: 0; visibility: hidden; transform: translateY(-4px); transition: opacity 160ms ease-out, transform 160ms ease-out, visibility 0s linear 160ms; }
+    #sc-side.shown { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+    #sc-side.shown.locked { opacity: 0.55; }
+    .scrim { display: block; position: fixed; z-index: 10; top: var(--panel-top, 7rem); right: 0; bottom: 0; left: 0; background: var(--ink); opacity: 0.3; }
+}

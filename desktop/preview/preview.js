@@ -12,6 +12,10 @@
         document.body.appendChild(script);
     });
 
+    // ?scale=125 shows the page with text at 125%, like the Windows text size setting.
+    const scale = Number(new URLSearchParams(location.search).get("scale"));
+    if (scale >= 100 && scale <= 200) document.documentElement.style.fontSize = `${scale}%`;
+
     try {
         const response = await fetch("../src/index.html");
         const page = new DOMParser().parseFromString(await response.text(), "text/html");

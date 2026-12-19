@@ -14,7 +14,7 @@
             <button type="button" role="radio" data-mode="full" aria-checked="false">Full</button>
             <button type="button" role="radio" data-mode="custom" aria-checked="false">Custom</button>
         </div>
-        <div id="sc-targets" class="targets" aria-label="What this scan checks" data-view-only="scan"></div>
+        <div id="sc-targets" class="targets" data-view-only="scan"></div>
         <button id="sc-go" type="button" class="go" data-view-only="scan"></button>
     </header>
 
@@ -22,10 +22,10 @@
         <aside class="sidebar">
             <div id="sc-side" class="side-block" data-view-only="scan"></div>
             <nav class="nav" aria-label="Views">
-                <a href="#scan" data-nav="scan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>Scan</a>
-                <a href="#history" data-nav="history"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>History</a>
-                <a href="#blocking" data-nav="blocking"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg>Site blocking</a>
-                <a href="#signatures" data-nav="signatures"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg>Signatures</a>
+                <a href="#scan" data-nav="scan" title="Scan"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span class="label">Scan</span></a>
+                <a href="#history" data-nav="history" title="History"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg><span class="label">History</span></a>
+                <a href="#blocking" data-nav="blocking" title="Site blocking"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/></svg><span class="label">Site blocking</span></a>
+                <a href="#signatures" data-nav="signatures" title="Signatures"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 5v6h-6"/></svg><span class="label">Signatures</span></a>
             </nav>
         </aside>
 
@@ -61,7 +61,7 @@
                 </div>
                 <p id="bl-status" class="msg" role="status"></p>
                 <div class="listhead">
-                    <input type="checkbox" id="bl-all" aria-label="Select all blocked domains" hidden />
+                    <label class="hit" id="bl-all-hit" hidden><input type="checkbox" id="bl-all" aria-label="Select all blocked domains" /></label>
                     <h2 id="bl-count" class="key-title" hidden></h2>
                     <button type="button" id="bl-unblock-selected" class="lk" hidden></button>
                 </div>
@@ -87,6 +87,7 @@
             </section>
         </main>
     </div>
+    <div id="sc-scrim" class="scrim" hidden></div>
 
     <script src="icons.js"></script>
     <script src="scan-view.js"></script>
@@ -94,6 +95,7 @@
     <script src="nav.js"></script>
     <script src="scan-state.js"></script>
     <script src="scan-screen.js"></script>
+    <script src="panel.js"></script>
     <script src="scan-controller.js"></script>
     <script src="history-page.js"></script>
     <script src="signatures-page.js"></script>

@@ -27,7 +27,7 @@ export function scanPage() {
     const els = {
         mode, targets: make("div", "sc-targets"), go: make("button", "sc-go"), side: make("div", "sc-side"),
         headline: make("h1", "sc-headline"), lines: make("div", "sc-lines"), banner: make("div", "sc-banner"),
-        progress: make("div", "sc-progress"), chips: make("div", "sc-chips"), list: make("ul", "sc-list"), detail: make("div", "sc-detail"),
+        scrim: make("div", "sc-scrim"), progress: make("div", "sc-progress"), chips: make("div", "sc-chips"), list: make("ul", "sc-list"), detail: make("div", "sc-detail"),
     };
     return { doc, els };
 }

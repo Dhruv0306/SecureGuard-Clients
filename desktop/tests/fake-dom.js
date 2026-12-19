@@ -79,11 +79,29 @@ class FakeElement {
     dispatch(type, init = {}) {
         const event = { type, target: this, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
         (this.listeners[type] || []).forEach(fn => fn(event));
+        // focusout bubbles in a browser (the panel listens on a parent).
+        if (type === "focusout" && this.parentNode && this.parentNode.dispatch) {
+            (this.parentNode.listeners[type] || []).forEach(fn => fn(event));
+            for (let up = this.parentNode.parentNode; up && up.listeners; up = up.parentNode) {
+                (up.listeners[type] || []).forEach(fn => fn(event));
+            }
+        }
         return event;
     }
 
     click() { return this.dispatch("click"); }
-    focus() { this.ownerDocument.activeElement = this; }
+    focus() {
+        const previous = this.ownerDocument.activeElement;
+        this.ownerDocument.activeElement = this;
+        if (previous && previous !== this) previous.dispatch("focusout", { relatedTarget: this });
+    }
+
+    contains(node) {
+        for (let n = node; n; n = n.parentNode) if (n === this) return true;
+        return false;
+    }
+
+    getBoundingClientRect() { return { bottom: this.bottom || 0 }; }
 
     _matches(selector) {
         const id = selector.match(/^#(.+)$/);
@@ -113,6 +131,15 @@ export function createDocument() {
     doc.createElement = tag => new FakeElement(tag, doc);
     doc.createElementNS = (_namespace, tag) => doc.createElement(tag);
     doc.body = doc.createElement("body");
+    doc.documentElement = doc.createElement("html");
+    doc.documentElement.style = { props: {}, setProperty(name, value) { this.props[name] = value; } };
+    doc.listeners = {};
+    doc.addEventListener = (type, fn) => (doc.listeners[type] ||= []).push(fn);
+    doc.dispatch = (type, init = {}) => {
+        const event = { type, target: doc, defaultPrevented: false, preventDefault() { this.defaultPrevented = true; }, ...init };
+        (doc.listeners[type] || []).forEach(fn => fn(event));
+        return event;
+    };
     doc.getElementById = id => doc.body.querySelector(`#${id}`);
     doc.querySelector = selector => doc.body.querySelector(selector);
     doc.querySelectorAll = selector => doc.body.querySelectorAll(selector);

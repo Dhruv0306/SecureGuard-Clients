@@ -511,3 +511,47 @@ test("no chips while a scan runs, only after it ends", () => {
     Screen.drawResults(doc, els, S.finish(s, report(found)));
     assert.equal(els.chips.classList.contains("hidden"), false);
 });
+
+test("every button the Scan screen draws has a name a screen reader can read", () => {
+    const { doc, els } = page();
+    const custom = S.addFolder(S.setMode(ready(), "custom"), "C:\\Users\\Meera\\Pictures");
+    Screen.drawSidebar(doc, els, custom);
+    Screen.drawResults(doc, els, withResults());
+    for (const part of [els.side, els.chips, els.list]) {
+        const buttons = part.querySelectorAll("button");
+        assert.ok(buttons.length > 0);
+        for (const b of buttons) {
+            assert.ok(b.textContent.trim() !== "" || (b.getAttribute("aria-label") || "") !== "", "a button has no name");
+        }
+    }
+});
+
+// --- motion on the result list ---
+
+const many = Array.from({ length: 7 }, (_, i) => finding(DOWN + `f${i}.exe`, "Malicious", 90 - i));
+const manyResults = () => S.finish(S.startScan(ready()), report(many));
+const risen = els => rowItems(els).map(r => r.classList.contains("rise"));
+
+test("the first five rows rise in, staggered, when results first appear", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, manyResults());
+    assert.deepEqual(risen(els), [true, true, true, true, true, false, false]);
+    assert.ok(rowItems(els)[3].classList.contains("r3"));
+});
+
+test("the same results drawn again, filtered or with a row opened, do not rise again", () => {
+    const { doc, els } = page();
+    Screen.drawResults(doc, els, manyResults());
+    Screen.drawResults(doc, els, manyResults());
+    assert.ok(risen(els).every(r => r === false));
+});
+
+test("rows found during a scan do not rise, and the finished list does", () => {
+    const { doc, els } = page();
+    const scanning = S.startScan(ready());
+    Screen.drawResults(doc, els, scanning);
+    Screen.drawResults(doc, els, S.progress(scanning, { findings: many.slice(0, 2), files_checked: 5 }));
+    assert.ok(risen(els).every(r => r === false));
+    Screen.drawResults(doc, els, manyResults());
+    assert.equal(risen(els)[0], true);
+});

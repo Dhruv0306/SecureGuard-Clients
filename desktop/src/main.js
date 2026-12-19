@@ -32,6 +32,7 @@ scanScreen = window.ScanController.start({
     invoke,
     listen,
     dialog: { open, confirm },
+    matchMedia: query => window.matchMedia(query),
     now: () => new Date(),
     refreshHistory: historyPage.refresh,
     onScanChange: scanning => signatures.setScanning(scanning),
