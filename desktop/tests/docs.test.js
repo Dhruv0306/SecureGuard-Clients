@@ -124,3 +124,27 @@ test("every preview flag the README lists is in the document's working-with-it s
     for (const flag of flags) assert.ok(text.includes(`\`${flag}\``), `the flag ${flag} is not in the document`);
     assert.match(text, /\?scale=125/);
 });
+
+// --- the screenshot script ---
+
+const SHOTS = () => [...read("desktop/preview/screenshot.py").matchAll(/^    \("([a-z-]+)", "([^"]*)", (\d+), (\d+), "([^"]*)"\),$/gm)]
+    .map(m => ({ name: m[1], url: m[2], w: Number(m[3]), h: Number(m[4]), click: m[5] }));
+
+test("the screenshot script lists 13 shots, each with a unique name and a state the preview knows", () => {
+    const shots = SHOTS();
+    assert.equal(shots.length, 13);
+    assert.equal(unique(shots.map(s => s.name)).length, 13);
+    const flags = [...read("desktop/preview/README.md").matchAll(/^\| `([a-z-]+)` \|/gm)].map(m => m[1]);
+    for (const shot of shots) {
+        const state = (shot.url.match(/state=([a-z,-]+)/) || [, ""])[1];
+        for (const flag of state.split(",").filter(Boolean)) assert.ok(flags.includes(flag), `${shot.name} uses an unknown flag ${flag}`);
+    }
+    assert.ok(shots.some(s => s.w === 720), "no narrow shot");
+});
+
+test("the preview README says how to make the screenshots, and the script has no dash", () => {
+    const readme = read("desktop/preview/README.md");
+    assert.match(readme, /screenshot\.py/);
+    assert.match(readme, /xvfb-run/);
+    assert.ok(!/[\u2013\u2014]/.test(read("desktop/preview/screenshot.py")));
+});
