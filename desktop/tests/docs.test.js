@@ -99,3 +99,28 @@ test("the layout numbers in the document are in shell.css, and the breakpoint is
     const asked = read("desktop/src/panel.js").match(/\(max-width: ([\d.]+px)\)/)[1];
     assert.ok(layout.includes(`\`${asked}\``), `the document does not name the breakpoint ${asked}`);
 });
+
+test("every duration in shell.css is in the motion section, and every one the section names is in shell.css", () => {
+    const motion = section(doc(), "Motion");
+    const inCss = unique([...css.matchAll(/\b(\d+ms|[\d.]+s)\b/g)].map(m => m[1])).filter(v => v !== "0s"); // 0s is no time at all
+    for (const value of inCss) assert.ok(motion.includes(`\`${value}\``), `${value} is used in shell.css but not named under Motion`);
+    for (const [, value] of motion.matchAll(/`(\d+ms|[\d.]+s)`/g)) assert.ok(css.includes(value), `${value} is named under Motion but not in shell.css`);
+    assert.match(css, /prefers-reduced-motion/);
+    assert.match(motion, /prefers-reduced-motion/);
+});
+
+test("the accessibility section names the focus ring and the target size the code uses", () => {
+    const text = section(doc(), "Accessibility");
+    assert.ok(css.includes("outline: 2px solid var(--accent)"));
+    assert.match(text, /2 px ring/);
+    assert.match(text, /`2\.25rem`/);
+    for (const key of ["Escape", "Enter", "Space", "Tab"]) assert.ok(text.includes(key), `the keyboard map lacks ${key}`);
+});
+
+test("every preview flag the README lists is in the document's working-with-it section", () => {
+    const flags = [...read("desktop/preview/README.md").matchAll(/^\| `([a-z-]+)` \|/gm)].map(m => m[1]);
+    assert.ok(flags.length >= 19, `only ${flags.length} flags found`);
+    const text = section(doc(), "Working with it");
+    for (const flag of flags) assert.ok(text.includes(`\`${flag}\``), `the flag ${flag} is not in the document`);
+    assert.match(text, /\?scale=125/);
+});

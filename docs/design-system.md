@@ -144,3 +144,81 @@ and run one at a time, so the hosts file is written in order.
 **Narrow panel.** `#sc-side` is the sidebar block as a panel, shown with `.shown` and out of the keyboard order
 when closed. `.scrim` dims the results behind it. It closes with Escape, a click on the scrim, the bar, or when
 focus leaves it.
+
+## Motion
+
+Motion is short and only helps. Four things move, each for under 200 ms apart from the looping bar. Nothing
+animates on typing, ticking a box, filtering or a redraw. Only opacity and transform are animated, never
+`transition: all`.
+
+| What | How long | What it does |
+|---|---|---|
+| Button press | `140ms` | Scales the button to 0.97 while it is pressed |
+| A view appears | `120ms` | Fades from transparent when a view is shown |
+| Results appear | `160ms` | The first five rows rise 4 px and fade in, in steps of `30ms`, `60ms`, `90ms` and `120ms` |
+| Progress bar | `1.6s` | A segment slides along the track by transform, and repeats while a scan runs |
+| Narrow panel | `160ms` | Fades and slides 4 px when it opens or closes |
+
+The rows rise only when the screen enters a new phase (the list notes its phase in `data-phase`), because the
+list is drawn again on every change and would otherwise replay the rise each time.
+
+With `prefers-reduced-motion: reduce` the press, the rise, the bar and the panel stand still. Only the short fade
+of a view stays.
+
+## Accessibility
+
+- **Focus.** Every link, button, input and tab stop has a 2 px ring in `--accent`, 2 px outside the control
+  (inside the edge for chips and rows, so nothing clips it). Nothing removes an outline without a replacement.
+- **Targets.** Everything a person presses is at least `2.25rem` high. See "Layout".
+- **Names.** An icon-only control has a name. The navigation links hold their label as text that is clipped away
+  at narrow width, not removed, and each has a tooltip. Icons are hidden from assistive technology when the
+  words are next to them. A button the page draws without text has an `aria-label`.
+- **Not by colour alone.** Verdicts have a shape, a colour and a word.
+- **Status.** The sentence under a headline, the sync result, the key line and the blocking status are live
+  regions (`role="status"`), so they are read when they change.
+- **Keyboard.** Tab moves through the toolbar, the sidebar, the navigation and then the views. The mode switch is
+  one stop and the arrow keys move inside it. Space toggles a checkbox. Enter and Space press a button and open
+  or close the narrow panel; Escape closes the panel, and so does moving focus out of it. Enter in the domain
+  field blocks; Enter in the key field saves.
+- **Order at narrow width.** The navigation icons appear in the top row but come after the bar in the keyboard
+  order, because they follow the sidebar in the page. This is a known limit.
+
+## Writing
+
+Plain sentences. Numbers one to nine are words, ten and up are digits with commas (48,731). Dates are
+dd/mm/yyyy in documents and "11 Nov, 18:02" in the app. No em or en dashes anywhere (a test checks the page,
+the scripts and the documents). Say what happened, then what the person can do. Errors keep the backend's
+text.
+
+## Working with it
+
+`desktop/preview/` runs the real page in a browser with made-up data, so every screen can be looked at without
+building the app. From `desktop`, run `python -m http.server 8000` and open
+`http://localhost:8000/preview/index.html`. The view is the page's own hash (`#scan`, `#history`, `#blocking`,
+`#signatures`); what the commands answer is set by flags in `?state=`, separated by commas.
+
+| Flag | Effect |
+|---|---|
+| `results` | A scan finds five files (the default) |
+| `clean` | A scan finds nothing |
+| `stopped` | A scan ends early with three findings |
+| `scanning` | A scan reports progress and runs until Cancel |
+| `scan-error` | Every scan fails with "A scan is already running." |
+| `no-places` | The folder lists are empty |
+| `file-clean` | Checking one file answers Clean |
+| `file-suspicious` | Checking one file answers Worth a look (the default is Likely malicious) |
+| `blocking-on` | The helper is running |
+| `blocking-unsupported` | Site blocking is not available here |
+| `key-saved` | A key is saved |
+| `key-env` | The key comes from the environment |
+| `sync-failed` | Sync reports one failed feed |
+| `sync-cooldown` | Sync says to wait before the next fetch |
+| `first-run` | No signatures yet and never checked |
+| `history-empty` | History has no saved results |
+| `enable-fails` | Enable site blocking is declined |
+| `enable-unavailable` | Approval cannot be obtained |
+| `block-fails` | Block fails because the helper is not running |
+
+`?scale=125` shows the text at 125%, like the Windows text size setting. The layout follows the window's
+own width, so open the page in a window narrower than 860 px (720 is the app's minimum) to see the narrow
+layout. The preview is not part of the app; `frontendDist` is `src`, so the folder is never bundled.
