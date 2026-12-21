@@ -174,3 +174,34 @@ test("each image is under 250 KB and is a PNG of the size the script renders (2x
         assert.equal(bytes.readUInt32BE(20), shot.h * 2, `${shot.name}.png height`);
     }
 });
+
+// --- the README and the other documents ---
+
+const documents = ["README.md", "desktop/README.md", "CHANGELOG.md", "docs/design-system.md"].filter(exists);
+const dirOf = file => file.includes("/") ? file.slice(0, file.lastIndexOf("/") + 1) : "";
+
+test("every relative link and image in the documents points at a file that exists", () => {
+    for (const file of documents) {
+        const links = [...read(file).matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)].map(m => m[1]).filter(l => !/^(https?:|mailto:|#)/.test(l));
+        for (const link of links) {
+            const target = dirOf(file) + link.split("#")[0];
+            assert.ok(exists(target), `${file} links to ${link}, which is not there`);
+        }
+    }
+});
+
+test("the README names no file in docs/ that is missing", () => {
+    for (const path of unique([...read("README.md").matchAll(/`(docs\/[\w./-]+)`/g)].map(m => m[1]))) {
+        assert.ok(exists(path), `README.md names ${path}, which is not there`);
+    }
+});
+
+test("the README tells where the project stands and shows the app, and the checksum step works with one file", () => {
+    const readme = read("README.md");
+    assert.ok(!/is in progress/.test(readme), "the status still says a phase is in progress");
+    assert.match(readme, /redesigned desktop app/);
+    assert.match(readme, /network scan \(5\.3\) is next/);
+    assert.match(readme, /sha256sum -c --ignore-missing checksums\.txt/);
+    assert.match(readme, /!\[[^\]]{10,}\]\(docs\/images\/scan-results\.png\)/);
+    assert.match(readme, /docs\/design-system\.md/);
+});
