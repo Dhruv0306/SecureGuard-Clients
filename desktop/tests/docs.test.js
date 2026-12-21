@@ -148,3 +148,29 @@ test("the preview README says how to make the screenshots, and the script has no
     assert.match(readme, /xvfb-run/);
     assert.ok(!/[\u2013\u2014]/.test(read("desktop/preview/screenshot.py")));
 });
+
+// --- the screenshots ---
+
+const pictures = text => [...text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)].map(m => ({ alt: m[1], path: m[2] }));
+
+test("every image the design document shows exists, has alt text, and every file in docs/images is shown", () => {
+    const shown = pictures(doc());
+    assert.ok(shown.length >= 13, `only ${shown.length} images are shown`);
+    for (const { alt, path } of shown) {
+        assert.ok(alt.trim().length >= 10, `${path} needs real alt text`);
+        assert.ok(exists(`docs/${path}`), `docs/${path} is missing`);
+    }
+    const files = fs.readdirSync(new URL("docs/images/", repo)).filter(f => f.endsWith(".png"));
+    const names = shown.map(s => s.path.replace("images/", ""));
+    for (const file of files) assert.ok(names.includes(file), `docs/images/${file} is not shown in the design document`);
+    for (const shot of SHOTS()) assert.ok(files.includes(`${shot.name}.png`), `the script makes ${shot.name}.png but it is not in docs/images`);
+});
+
+test("each image is under 250 KB and is a PNG of the size the script renders (2x)", () => {
+    for (const shot of SHOTS()) {
+        const bytes = fs.readFileSync(new URL(`docs/images/${shot.name}.png`, repo));
+        assert.ok(bytes.length < 250 * 1024, `${shot.name}.png is ${Math.round(bytes.length / 1024)} KB`);
+        assert.equal(bytes.readUInt32BE(16), shot.w * 2, `${shot.name}.png width`);
+        assert.equal(bytes.readUInt32BE(20), shot.h * 2, `${shot.name}.png height`);
+    }
+});

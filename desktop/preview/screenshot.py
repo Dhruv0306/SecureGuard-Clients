@@ -29,7 +29,7 @@ SHOTS = [
     ("scan-results", "?state=results#scan", 1000, 700, "#sc-go"),
     ("scan-results-open", "?state=results#scan", 1000, 700, "#sc-go|.row-head"),
     ("scan-clean", "?state=clean#scan", 1000, 700, "#sc-go"),
-    ("scan-file-check", "?state=file-suspicious#scan", 1000, 700, ".lnk"),
+    ("scan-file-check", "?state=file-suspicious#scan", 1000, 700, "[data-mode=custom]|[data-action=pick-file]"),
     ("scan-custom", "#scan", 1000, 700, "[data-mode=custom]"),
     ("history", "#history", 1000, 700, ""),
     ("blocking-on", "?state=blocking-on#blocking", 1000, 700, ""),
@@ -49,8 +49,11 @@ def render(name):
 
     shot = next(s for s in SHOTS if s[0] == name)
     _, address, width, height, clicks = shot
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=DESKTOP)
-    handler.log_message = lambda *args: None
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+    handler = functools.partial(Quiet, directory=DESKTOP)
     server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
     threading.Thread(target=server.serve_forever, daemon=True).start()
     url = f"http://127.0.0.1:{server.server_address[1]}/preview/index.html{address}"

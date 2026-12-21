@@ -145,6 +145,63 @@ and run one at a time, so the hosts file is written in order.
 when closed. `.scrim` dims the results behind it. It closes with Escape, a click on the scrim, the bar, or when
 focus leaves it.
 
+## Screens
+
+All of these are the preview with sample data (made-up file names and a made-up user), taken in WebKit at 2x by
+`desktop/preview/screenshot.py`. The app on Windows draws text a little differently.
+
+**Scan idle.**
+
+![The Scan screen before a scan: the Quick preset with five folders ticked and the sentence Ready to scan.](images/scan-idle.png)
+
+**Scan scanning.**
+
+![A scan running: the controls are dimmed, the progress bar moves and the files found so far are listed.](images/scan-scanning.png)
+
+**Scan results.**
+
+![A finished Quick scan: the headline, the counts, chips for each place and one row for each flagged file.](images/scan-results.png)
+
+**Scan results open.**
+
+![One result row opened to show every reason, the path and the SHA-256.](images/scan-results-open.png)
+
+**Scan clean.**
+
+![A scan that found nothing: Nothing looks wrong, with the counts.](images/scan-clean.png)
+
+**Scan custom.**
+
+![The Custom preset before any folder is chosen, with Add a folder and Check one file.](images/scan-custom.png)
+
+**Scan file check.**
+
+![The verdict for one checked file, with its reasons, path and SHA-256.](images/scan-file-check.png)
+
+**History.**
+
+![The History view: the saved results, newest first, each with an icon, a short SHA-256, a verdict word and a score.](images/history.png)
+
+**Blocking on.**
+
+![The Site blocking view with the privileged helper running and three blocked domains with checkboxes.](images/blocking-on.png)
+
+**Blocking off.**
+
+![The Site blocking view with the helper off, offering Enable site blocking.](images/blocking-off.png)
+
+**Signatures.**
+
+![The Signatures view with a saved Auth-Key: the count, Sync signatures and the key controls.](images/signatures.png)
+
+**Narrow results.**
+
+![The narrow layout at 720 px: two toolbar rows, icon-only navigation and the bar for what a scan checks.](images/narrow-results.png)
+
+**Narrow panel.**
+
+![The narrow layout with the panel for what a scan checks open over the results.](images/narrow-panel.png)
+
 ## Motion
 
 Motion is short and only helps. Four things move, each for under 200 ms apart from the looping bar. Nothing
