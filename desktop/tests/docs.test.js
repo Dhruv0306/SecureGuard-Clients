@@ -264,3 +264,13 @@ test("rust-ci.yml runs every shell script test in .github/scripts in a scripts j
     assert.match(ci, /gpg --version/);
     assert.match(ci, /jq --version/);
 });
+
+test("release.yml no longer says it has never run, and points at the record of the dry run", () => {
+    const release = read(".github/workflows/release.yml");
+    assert.ok(!/never actually run/.test(release), "the old note is still there");
+    assert.match(release, /dry run passed on 05\/11\/2026/);
+    assert.match(release, /draft release only/);
+    assert.match(release, /docs\/phase5-helper-release-design\.md/);
+    assert.ok(exists("docs/phase5-helper-release-design.md"));
+    assert.match(read("docs/phase5-helper-release-design.md"), /dry run/i);
+});
