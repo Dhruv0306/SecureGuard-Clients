@@ -281,3 +281,7 @@ test("documents are read with LF line endings, so a Windows checkout (CRLF) is c
         assert.ok(!read(file).includes("\r"), `${file} was read with a carriage return`);
     }
 });
+
+test("the attach-assets script test starts with the runner's GITHUB_REPOSITORY removed, so 'not set' really is not set", () => {
+    assert.match(read(".github/scripts/test-attach-release-assets.sh"), /env -u GITHUB_REPOSITORY /);
+});
