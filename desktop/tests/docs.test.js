@@ -205,3 +205,31 @@ test("the README tells where the project stands and shows the app, and the check
     assert.match(readme, /!\[[^\]]{10,}\]\(docs\/images\/scan-results\.png\)/);
     assert.match(readme, /docs\/design-system\.md/);
 });
+
+// --- the desktop README ---
+
+const where = ["desktop/src/", "desktop/preview/", "desktop/tests/", "desktop/src-tauri/src/", "desktop/src-tauri/", "desktop/", ""];
+const runtime = new Set(["settings.json"]); // made by the app when it runs, not in the repository
+const found = name => where.some(dir => exists(dir + name));
+
+test("every script in desktop/src is named in the desktop README, and every file it names exists", () => {
+    const readme = read("desktop/README.md");
+    const scripts = fs.readdirSync(new URL("desktop/src/", repo)).filter(f => f.endsWith(".js"));
+    assert.ok(scripts.length >= 12, `only ${scripts.length} scripts found`);
+    for (const script of scripts) assert.ok(readme.includes(`\`${script}\``), `${script} is not named in desktop/README.md`);
+    for (const name of unique([...readme.matchAll(/`([\w-]+\.(?:js|css|html|rs|py|json|md))`/g)].map(m => m[1]))) {
+        assert.ok(runtime.has(name) || found(name), `desktop/README.md names ${name}, which is not there`);
+    }
+});
+
+test("the desktop README describes the four views and no longer the old Scan section", () => {
+    const readme = read("desktop/README.md");
+    for (const heading of ["## Views", "### Scan", "### History", "### Site blocking", "### Signatures"]) {
+        assert.ok(readme.includes(`\n${heading}`), `no ${heading} heading`);
+    }
+    assert.ok(!/collapsed group/.test(readme), "the old collapsed group is still described");
+    assert.ok(!/row under the header/.test(readme), "the key row under the header is still described");
+    assert.ok(!/Only non-clean results are saved/.test(readme), "the history claim is still the old, incomplete one");
+    assert.match(readme, /node --test "desktop\/tests\/\*\*\/\*\.test\.js"/);
+    assert.match(readme, /docs\/design-system\.md/);
+});
