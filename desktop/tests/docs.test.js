@@ -252,3 +252,15 @@ test("the changelog has the redesign under Unreleased, with a Known limitations 
     assert.match(limits, /AppImage/);
     assert.ok(!/[\u2013\u2014]/.test(log), "the changelog has a dash");
 });
+
+// --- CI ---
+
+test("rust-ci.yml runs every shell script test in .github/scripts in a scripts job", () => {
+    const ci = read(".github/workflows/rust-ci.yml");
+    const tests = fs.readdirSync(new URL(".github/scripts/", repo)).filter(f => /^test-.*\.sh$/.test(f));
+    assert.ok(tests.length >= 3, `only ${tests.length} script tests found`);
+    assert.match(ci, /\n  scripts:\n/);
+    for (const name of tests) assert.ok(ci.includes(`bash .github/scripts/${name}`), `${name} is not run by rust-ci.yml`);
+    assert.match(ci, /gpg --version/);
+    assert.match(ci, /jq --version/);
+});
