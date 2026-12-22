@@ -9,7 +9,8 @@ import fs from "node:fs";
 import { parseTokens, toRgb, contrast } from "./oklch.js";
 
 const repo = new URL("../../", import.meta.url);
-const read = path => fs.readFileSync(new URL(path, repo), "utf8");
+// Git on Windows checks files out with CRLF; every check below is written for LF.
+const read = path => fs.readFileSync(new URL(path, repo), "utf8").replace(/\r\n/g, "\n");
 const exists = path => fs.existsSync(new URL(path, repo));
 const unique = list => [...new Set(list)];
 
@@ -273,4 +274,10 @@ test("release.yml no longer says it has never run, and points at the record of t
     assert.match(release, /docs\/phase5-helper-release-design\.md/);
     assert.ok(exists("docs/phase5-helper-release-design.md"));
     assert.match(read("docs/phase5-helper-release-design.md"), /dry run/i);
+});
+
+test("documents are read with LF line endings, so a Windows checkout (CRLF) is checked the same way", () => {
+    for (const file of ["README.md", "CHANGELOG.md", "docs/design-system.md", ".github/workflows/rust-ci.yml", ".github/workflows/release.yml"]) {
+        assert.ok(!read(file).includes("\r"), `${file} was read with a carriage return`);
+    }
 });
