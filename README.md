@@ -15,12 +15,23 @@ docs/       Architecture and phase-by-phase plans
 
 ## Status
 
-Phases 1-4 complete (detection core, threat-intel sync, desktop shell, privileged
-helper). Phase 5 is in progress: the release workflow, the domain blocking screen (5.1) and
-the in-app directory scan (5.2) are built, and the network scan (5.3) is next. Phases 6-8
-(Android) not yet started.
+Phases 1-4 are complete (detection core, threat-intel sync, desktop shell, privileged
+helper). Most of Phase 5 is done too: the release workflow, the domain blocking screen (5.1),
+the in-app directory scan (5.2) and the redesigned desktop app. The network scan (5.3) is next.
+Phases 6-8 (Android) are not started.
 See `docs/standalone-native-clients-plan.md` for the full phase breakdown and each
 phase's own `docs/phaseN-*-plan.md` for detail.
+
+## The desktop app
+
+The desktop app has four views: **Scan** (Quick, Full or Custom, with the results as plain sentences, chips
+and rows you can open), **History** (the last saved results), **Site blocking** (block or unblock
+domains through a small privileged helper) and **Signatures** (sync the threat-intel hashes with your own
+free abuse.ch key). It is keyboard friendly and has a layout for narrow windows.
+
+![The Scan screen after a Quick scan found five files: a headline, chips for each place and one row per file, shown with sample data](docs/images/scan-results.png)
+
+How it looks and why is in `docs/design-system.md`; how it is built is in `desktop/README.md`.
 
 ## Distribution
 
@@ -44,8 +55,10 @@ gpg --keyserver keys.openpgp.org --recv-keys <KEY_ID>
 # 2. Confirm checksums.txt is genuinely signed by that key, not tampered with.
 gpg --verify checksums.txt.asc checksums.txt
 
-# 3. Confirm your downloaded file matches the signed checksum.
-sha256sum -c checksums.txt
+# 3. Confirm your downloaded file matches the signed checksum. checksums.txt
+#    lists every file of the release; --ignore-missing skips the ones you did
+#    not download.
+sha256sum -c --ignore-missing checksums.txt
 ```
 
 Don't trust an installer from anywhere other than this repo's GitHub Releases page,

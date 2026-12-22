@@ -89,7 +89,8 @@ run() { # run <releases json> <args...>: sets out and status; the log is $log
     shift
     : >"$log"
     rm -f "$log.listings"
-    out="$(cd "$work/files" && env PATH="$work/bin:$PATH" FAKE_GH_LOG="$log" FAKE_RELEASES_FILE="$work/releases.json" \
+    # -u: a runner sets GITHUB_REPOSITORY itself, and "no GITHUB_REPOSITORY" must mean none.
+    out="$(cd "$work/files" && env -u GITHUB_REPOSITORY PATH="$work/bin:$PATH" FAKE_GH_LOG="$log" FAKE_RELEASES_FILE="$work/releases.json" \
         ATTACH_LOOKUP_ATTEMPTS="$attempts" ATTACH_LOOKUP_WAIT_SECONDS="$wait_secs" \
         ${repo:+GITHUB_REPOSITORY="$repo"} ${extra_env[@]+"${extra_env[@]}"} bash "$script" "$@" 2>&1)"
     status=$?

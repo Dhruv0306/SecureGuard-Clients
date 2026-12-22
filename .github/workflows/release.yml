@@ -6,12 +6,10 @@ name: Release
 # hand-rolling platform-specific bundle invocations, see
 # docs/phase5-release-workflow-plan.md's "Build strategy" section for why.
 #
-# NOTE ON VERIFICATION: this workflow has never actually run. Its real test
-# gate, per the plan doc, is a live tag push, not more code or more tests.
-# Expect the first real run to surface something this file didn't
-# anticipate, especially around matrix artifact-passing between the build
-# and sign jobs, a common source of GitHub Actions bugs independent of
-# anything Tauri- or Rust-specific.
+# NOTE ON VERIFICATION: the first dry run passed on 05/11/2026, and the workflow
+# creates a draft release only, so a tag never publishes by itself. The results of
+# that dry run (tag v0.2.0-1) are recorded in docs/phase5-helper-release-design.md.
+# The scripts it calls have their own tests, run by the scripts job of rust-ci.yml.
 
 on:
   push:

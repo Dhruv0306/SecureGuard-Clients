@@ -1,0 +1,287 @@
+// Keeps the documents in step with the code they describe. Plain Node, no
+// dependencies: run with `node --test "desktop/tests/**/*.test.js"`.
+// A document that disagrees with tokens.css, shell.css or a script fails here
+// until one of them is changed.
+
+import test from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import { parseTokens, toRgb, contrast } from "./oklch.js";
+
+const repo = new URL("../../", import.meta.url);
+// Git on Windows checks files out with CRLF; every check below is written for LF.
+const read = path => fs.readFileSync(new URL(path, repo), "utf8").replace(/\r\n/g, "\n");
+const exists = path => fs.existsSync(new URL(path, repo));
+const unique = list => [...new Set(list)];
+
+const DESIGN = "docs/design-system.md";
+const doc = () => read(DESIGN);
+
+// The text of one `## ` section of a Markdown file, from its heading to the next.
+function section(text, title) {
+    const start = text.indexOf(`\n## ${title}`);
+    assert.ok(start >= 0, `no "## ${title}" section`);
+    const next = text.indexOf("\n## ", start + 1);
+    return text.slice(start, next < 0 ? text.length : next);
+}
+
+const css = read("desktop/src/shell.css");
+const tokens = parseTokens(read("desktop/src/tokens.css"));
+const PAIRS = [
+    ["ink", "bg"], ["ink", "side"], ["ink", "bad-bg"], ["ink", "sus-bg"],
+    ["muted", "bg"], ["muted", "side"],
+    ["accent", "bg"], ["accent", "tint"], ["accent-ink", "accent"],
+    ["bad", "bg"], ["bad", "bad-bg"], ["sus", "bg"], ["sus", "sus-bg"], ["ok", "bg"],
+];
+
+test("every colour token is in the design document with its OKLCH value and hex fallback", () => {
+    const text = section(doc(), "Colour");
+    for (const name of Object.keys(tokens.oklch)) {
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${name}\``));
+        assert.ok(row, `--${name} has no row in the colour table`);
+        const { l, c, h } = tokens.oklch[name];
+        assert.ok(row.includes(`oklch(${l} ${c} ${h})`), `--${name}: the OKLCH value differs from tokens.css`);
+        assert.ok(row.includes(tokens.hex[name]), `--${name}: the hex fallback differs from tokens.css`);
+    }
+});
+
+test("every text pair is in the document with the ratio the code computes, to one decimal", () => {
+    const text = section(doc(), "Colour");
+    for (const [fg, bg] of PAIRS) {
+        const ratio = contrast(toRgb(tokens.oklch[fg]), toRgb(tokens.oklch[bg])).toFixed(1);
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${fg}\` on \`--${bg}\``));
+        assert.ok(row, `no contrast row for --${fg} on --${bg}`);
+        assert.ok(row.includes(`| ${ratio} |`), `--${fg} on --${bg} should read ${ratio}: ${row}`);
+    }
+});
+
+// The values a section names in backticks, such as `0.8125rem` or `700`.
+const ticks = text => unique([...text.matchAll(/`([\d.]+(?:rem)?)`/g)].map(m => m[1]));
+const used = (property, unit = "") => unique([...css.matchAll(new RegExp(`${property}:\\s*([\\d.]+)${unit}`, "g"))].map(m => m[1] + unit));
+
+test("the type scale, weights and radii in the document are exactly the ones shell.css uses", () => {
+    const text = doc();
+    const sizes = ticks(section(text, "Type")).filter(v => v.endsWith("rem"));
+    assert.deepEqual(sizes.sort(), used("font-size", "rem").sort(), "font sizes");
+    const weights = ticks(section(text, "Type")).filter(v => /^[1-9]00$/.test(v));
+    assert.deepEqual(weights.sort(), used("font-weight").sort(), "font weights");
+    const radii = ticks(section(text, "Shape")).filter(v => v.endsWith("rem"));
+    assert.deepEqual(radii.sort(), used("border-radius", "rem").sort(), "radii");
+});
+
+test("the font and its licence are named", () => {
+    const type = section(doc(), "Type");
+    assert.match(type, /Hanken Grotesk/);
+    assert.match(type, /SIL Open Font License/i);
+    assert.match(type, /desktop\/src\/fonts\/OFL\.txt/);
+});
+
+test("the new documents contain no em dash or en dash", () => {
+    for (const file of ["docs/design-system.md", "desktop/tests/docs.test.js"].filter(exists)) {
+        assert.ok(!/[\u2013\u2014]/.test(read(file)), `${file} contains a dash`);
+    }
+});
+
+test("every class the components section names has a rule in shell.css", () => {
+    const classes = unique([...section(doc(), "Components").matchAll(/`\.([a-z][\w-]*)`/g)].map(m => m[1]));
+    assert.ok(classes.length >= 20, `only ${classes.length} classes are named`);
+    for (const name of classes) {
+        assert.ok(new RegExp(`\\.${name}(?![\\w-])`).test(css), `.${name} is named in the document but has no rule`);
+    }
+});
+
+test("the layout numbers in the document are in shell.css, and the breakpoint is the one panel.js asks for", () => {
+    const layout = section(doc(), "Layout");
+    const values = unique([...layout.matchAll(/`([\d.]+(?:rem|px))`/g)].map(m => m[1]));
+    assert.ok(values.length >= 6, "the layout section names too few numbers");
+    for (const value of values) {
+        assert.ok(css.includes(value), `${value} is in the document but not in shell.css`);
+    }
+    const asked = read("desktop/src/panel.js").match(/\(max-width: ([\d.]+px)\)/)[1];
+    assert.ok(layout.includes(`\`${asked}\``), `the document does not name the breakpoint ${asked}`);
+});
+
+test("every duration in shell.css is in the motion section, and every one the section names is in shell.css", () => {
+    const motion = section(doc(), "Motion");
+    const inCss = unique([...css.matchAll(/\b(\d+ms|[\d.]+s)\b/g)].map(m => m[1])).filter(v => v !== "0s"); // 0s is no time at all
+    for (const value of inCss) assert.ok(motion.includes(`\`${value}\``), `${value} is used in shell.css but not named under Motion`);
+    for (const [, value] of motion.matchAll(/`(\d+ms|[\d.]+s)`/g)) assert.ok(css.includes(value), `${value} is named under Motion but not in shell.css`);
+    assert.match(css, /prefers-reduced-motion/);
+    assert.match(motion, /prefers-reduced-motion/);
+});
+
+test("the accessibility section names the focus ring and the target size the code uses", () => {
+    const text = section(doc(), "Accessibility");
+    assert.ok(css.includes("outline: 2px solid var(--accent)"));
+    assert.match(text, /2 px ring/);
+    assert.match(text, /`2\.25rem`/);
+    for (const key of ["Escape", "Enter", "Space", "Tab"]) assert.ok(text.includes(key), `the keyboard map lacks ${key}`);
+});
+
+test("every preview flag the README lists is in the document's working-with-it section", () => {
+    const flags = [...read("desktop/preview/README.md").matchAll(/^\| `([a-z-]+)` \|/gm)].map(m => m[1]);
+    assert.ok(flags.length >= 19, `only ${flags.length} flags found`);
+    const text = section(doc(), "Working with it");
+    for (const flag of flags) assert.ok(text.includes(`\`${flag}\``), `the flag ${flag} is not in the document`);
+    assert.match(text, /\?scale=125/);
+});
+
+// --- the screenshot script ---
+
+const SHOTS = () => [...read("desktop/preview/screenshot.py").matchAll(/^    \("([a-z-]+)", "([^"]*)", (\d+), (\d+), "([^"]*)"\),$/gm)]
+    .map(m => ({ name: m[1], url: m[2], w: Number(m[3]), h: Number(m[4]), click: m[5] }));
+
+test("the screenshot script lists 13 shots, each with a unique name and a state the preview knows", () => {
+    const shots = SHOTS();
+    assert.equal(shots.length, 13);
+    assert.equal(unique(shots.map(s => s.name)).length, 13);
+    const flags = [...read("desktop/preview/README.md").matchAll(/^\| `([a-z-]+)` \|/gm)].map(m => m[1]);
+    for (const shot of shots) {
+        const state = (shot.url.match(/state=([a-z,-]+)/) || [, ""])[1];
+        for (const flag of state.split(",").filter(Boolean)) assert.ok(flags.includes(flag), `${shot.name} uses an unknown flag ${flag}`);
+    }
+    assert.ok(shots.some(s => s.w === 720), "no narrow shot");
+});
+
+test("the preview README says how to make the screenshots, and the script has no dash", () => {
+    const readme = read("desktop/preview/README.md");
+    assert.match(readme, /screenshot\.py/);
+    assert.match(readme, /xvfb-run/);
+    assert.ok(!/[\u2013\u2014]/.test(read("desktop/preview/screenshot.py")));
+});
+
+// --- the screenshots ---
+
+const pictures = text => [...text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)].map(m => ({ alt: m[1], path: m[2] }));
+
+test("every image the design document shows exists, has alt text, and every file in docs/images is shown", () => {
+    const shown = pictures(doc());
+    assert.ok(shown.length >= 13, `only ${shown.length} images are shown`);
+    for (const { alt, path } of shown) {
+        assert.ok(alt.trim().length >= 10, `${path} needs real alt text`);
+        assert.ok(exists(`docs/${path}`), `docs/${path} is missing`);
+    }
+    const files = fs.readdirSync(new URL("docs/images/", repo)).filter(f => f.endsWith(".png"));
+    const names = shown.map(s => s.path.replace("images/", ""));
+    for (const file of files) assert.ok(names.includes(file), `docs/images/${file} is not shown in the design document`);
+    for (const shot of SHOTS()) assert.ok(files.includes(`${shot.name}.png`), `the script makes ${shot.name}.png but it is not in docs/images`);
+});
+
+test("each image is under 250 KB and is a PNG of the size the script renders (2x)", () => {
+    for (const shot of SHOTS()) {
+        const bytes = fs.readFileSync(new URL(`docs/images/${shot.name}.png`, repo));
+        assert.ok(bytes.length < 250 * 1024, `${shot.name}.png is ${Math.round(bytes.length / 1024)} KB`);
+        assert.equal(bytes.readUInt32BE(16), shot.w * 2, `${shot.name}.png width`);
+        assert.equal(bytes.readUInt32BE(20), shot.h * 2, `${shot.name}.png height`);
+    }
+});
+
+// --- the README and the other documents ---
+
+const documents = ["README.md", "desktop/README.md", "CHANGELOG.md", "docs/design-system.md"].filter(exists);
+const dirOf = file => file.includes("/") ? file.slice(0, file.lastIndexOf("/") + 1) : "";
+
+test("every relative link and image in the documents points at a file that exists", () => {
+    for (const file of documents) {
+        const links = [...read(file).matchAll(/!?\[[^\]]*\]\(([^)\s]+)\)/g)].map(m => m[1]).filter(l => !/^(https?:|mailto:|#)/.test(l));
+        for (const link of links) {
+            const target = dirOf(file) + link.split("#")[0];
+            assert.ok(exists(target), `${file} links to ${link}, which is not there`);
+        }
+    }
+});
+
+test("the README names no file in docs/ that is missing", () => {
+    for (const path of unique([...read("README.md").matchAll(/`(docs\/[\w./-]+)`/g)].map(m => m[1]))) {
+        assert.ok(exists(path), `README.md names ${path}, which is not there`);
+    }
+});
+
+test("the README tells where the project stands and shows the app, and the checksum step works with one file", () => {
+    const readme = read("README.md");
+    assert.ok(!/is in progress/.test(readme), "the status still says a phase is in progress");
+    assert.match(readme, /redesigned desktop app/);
+    assert.match(readme, /network scan \(5\.3\) is next/);
+    assert.match(readme, /sha256sum -c --ignore-missing checksums\.txt/);
+    assert.match(readme, /!\[[^\]]{10,}\]\(docs\/images\/scan-results\.png\)/);
+    assert.match(readme, /docs\/design-system\.md/);
+});
+
+// --- the desktop README ---
+
+const where = ["desktop/src/", "desktop/preview/", "desktop/tests/", "desktop/src-tauri/src/", "desktop/src-tauri/", "desktop/", ""];
+const runtime = new Set(["settings.json"]); // made by the app when it runs, not in the repository
+const found = name => where.some(dir => exists(dir + name));
+
+test("every script in desktop/src is named in the desktop README, and every file it names exists", () => {
+    const readme = read("desktop/README.md");
+    const scripts = fs.readdirSync(new URL("desktop/src/", repo)).filter(f => f.endsWith(".js"));
+    assert.ok(scripts.length >= 12, `only ${scripts.length} scripts found`);
+    for (const script of scripts) assert.ok(readme.includes(`\`${script}\``), `${script} is not named in desktop/README.md`);
+    for (const name of unique([...readme.matchAll(/`([\w-]+\.(?:js|css|html|rs|py|json|md))`/g)].map(m => m[1]))) {
+        assert.ok(runtime.has(name) || found(name), `desktop/README.md names ${name}, which is not there`);
+    }
+});
+
+test("the desktop README describes the four views and no longer the old Scan section", () => {
+    const readme = read("desktop/README.md");
+    for (const heading of ["## Views", "### Scan", "### History", "### Site blocking", "### Signatures"]) {
+        assert.ok(readme.includes(`\n${heading}`), `no ${heading} heading`);
+    }
+    assert.ok(!/collapsed group/.test(readme), "the old collapsed group is still described");
+    assert.ok(!/row under the header/.test(readme), "the key row under the header is still described");
+    assert.ok(!/Only non-clean results are saved/.test(readme), "the history claim is still the old, incomplete one");
+    assert.match(readme, /node --test "desktop\/tests\/\*\*\/\*\.test\.js"/);
+    assert.match(readme, /docs\/design-system\.md/);
+});
+
+// --- the changelog ---
+
+test("the changelog has the redesign under Unreleased, with a Known limitations list that is before 0.1.0", () => {
+    const log = read("CHANGELOG.md");
+    const unreleased = log.slice(log.indexOf("## [Unreleased]"), log.indexOf("## [0.1.0]"));
+    assert.ok(unreleased.length > 500, "no Unreleased section");
+    assert.match(unreleased, /redesigned desktop app/);
+    for (const part of ["History", "Site blocking", "Signatures", "focus", "860 px", "docs/design-system.md"]) {
+        assert.ok(unreleased.includes(part), `the Unreleased section does not mention ${part}`);
+    }
+    const limits = unreleased.slice(unreleased.indexOf("### Known limitations"));
+    assert.ok(limits.startsWith("### Known limitations"), "no Known limitations heading in Unreleased");
+    assert.ok([...limits.matchAll(/^- /gm)].length >= 8, "the limitations list is short");
+    assert.match(limits, /save only the files they flag/i);
+    assert.match(limits, /only its format/i);
+    assert.match(limits, /AppImage/);
+    assert.ok(!/[\u2013\u2014]/.test(log), "the changelog has a dash");
+});
+
+// --- CI ---
+
+test("rust-ci.yml runs every shell script test in .github/scripts in a scripts job", () => {
+    const ci = read(".github/workflows/rust-ci.yml");
+    const tests = fs.readdirSync(new URL(".github/scripts/", repo)).filter(f => /^test-.*\.sh$/.test(f));
+    assert.ok(tests.length >= 3, `only ${tests.length} script tests found`);
+    assert.match(ci, /\n  scripts:\n/);
+    for (const name of tests) assert.ok(ci.includes(`bash .github/scripts/${name}`), `${name} is not run by rust-ci.yml`);
+    assert.match(ci, /gpg --version/);
+    assert.match(ci, /jq --version/);
+});
+
+test("release.yml no longer says it has never run, and points at the record of the dry run", () => {
+    const release = read(".github/workflows/release.yml");
+    assert.ok(!/never actually run/.test(release), "the old note is still there");
+    assert.match(release, /dry run passed on 05\/11\/2026/);
+    assert.match(release, /draft release only/);
+    assert.match(release, /docs\/phase5-helper-release-design\.md/);
+    assert.ok(exists("docs/phase5-helper-release-design.md"));
+    assert.match(read("docs/phase5-helper-release-design.md"), /dry run/i);
+});
+
+test("documents are read with LF line endings, so a Windows checkout (CRLF) is checked the same way", () => {
+    for (const file of ["README.md", "CHANGELOG.md", "docs/design-system.md", ".github/workflows/rust-ci.yml", ".github/workflows/release.yml"]) {
+        assert.ok(!read(file).includes("\r"), `${file} was read with a carriage return`);
+    }
+});
+
+test("the attach-assets script test starts with the runner's GITHUB_REPOSITORY removed, so 'not set' really is not set", () => {
+    assert.match(read(".github/scripts/test-attach-release-assets.sh"), /env -u GITHUB_REPOSITORY /);
+});

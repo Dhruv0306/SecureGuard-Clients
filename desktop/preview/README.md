@@ -59,3 +59,15 @@ The width classes are the browser window's own width, so to see the narrow layou
 window 720 pixels wide (the app's minimum) or make the browser narrower than 860 pixels. `?scale=125`
 shows the text at 125%, as the Windows text size setting does; it can be combined with `?state=`, for
 example `preview/index.html?scale=125&state=results#scan` in a 720 pixel window.
+
+## Screenshots
+
+`screenshot.py` makes the images in `docs/images/` from this preview, in WebKit at 2x, with the sample data (no
+real file name or path). From the repository root:
+
+```
+xvfb-run -a -s "-screen 0 2400x1800x24" python3 desktop/preview/screenshot.py [name ...]
+```
+
+With no names it makes all 13. It needs `python3-gi`, `python3-gi-cairo`, `gir1.2-webkit2-4.1` and `xvfb` (apt), and
+Pillow to make the PNGs smaller. Linux only.

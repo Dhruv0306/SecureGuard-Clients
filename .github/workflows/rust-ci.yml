@@ -75,6 +75,29 @@ jobs:
       - name: Test
         run: node --test "desktop/tests/**/*.test.js"
 
+  scripts:
+    # The release scripts in .github/scripts have their own tests: plain bash, with a
+    # fake gh and a throwaway gpg home, so they touch no real release or key. They need
+    # gpg and jq, which ubuntu-latest has; the versions are printed so a change shows.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Show tool versions
+        run: |
+          bash --version | head -1
+          gpg --version | head -1
+          jq --version
+
+      - name: Checksums script
+        run: bash .github/scripts/test-make-checksums.sh
+
+      - name: Attach-assets script
+        run: bash .github/scripts/test-attach-release-assets.sh
+
+      - name: Signing scripts
+        run: bash .github/scripts/test-gpg-scripts.sh
+
   msrv:
     # Guards the rust-version declared in core, helper and desktop. The floor is
     # set by the YARA-X and wasmtime versions in Cargo.lock (both 1.93), so a
