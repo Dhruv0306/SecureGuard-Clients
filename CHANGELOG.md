@@ -8,6 +8,22 @@ project uses [Semantic Versioning](https://semver.org/).
 ## [Unreleased]
 
 ### Added
+- Desktop: the redesigned desktop app, with four views. **Scan** has Quick, Full and Custom, plain
+  sentences for each stage, chips for each place and result rows that open in place to every
+  reason, the path and the SHA-256; **Check one file** gives a verdict. **History** lists the last 20
+  saved results. **Site blocking** shows whether the helper is running, blocks and unblocks domains
+  and lets you tick several domains (or Select all) and unblock them together. **Signatures** shows
+  the count, the last check, Sync and the abuse.ch key.
+- Desktop: keyboard use throughout, with a visible focus ring, controls at least 36 px high,
+  names for the icon-only navigation, and short motion (a press, a view fade, results rising in,
+  a moving progress bar) that stops when the system asks for reduced motion.
+- Desktop: a layout for windows narrower than 860 px (the window minimum is 720 px): two toolbar
+  rows, icon-only navigation, and what a scan checks as a panel.
+- Desktop: the bundled Hanken Grotesk font (SIL Open Font License) and a light theme with
+  contrast-checked colours.
+- Docs: `docs/design-system.md` (colour, type, layout, components, motion, accessibility, with
+  screenshots), a preview harness in `desktop/preview/` that runs the real page with made-up data,
+  and tests that fail when the documents and the code disagree.
 - Helper (Linux and macOS): connections are accepted only from root and the user the helper was
   started for (`--allow-uid`, or `PKEXEC_UID` which pkexec sets), and a helper started with
   neither refuses to start. The app sends nothing to a helper socket that root does not own. On
@@ -86,6 +102,12 @@ project uses [Semantic Versioning](https://semver.org/).
 - CI: a macOS job runs the core tests.
 
 ### Changed
+- Desktop: the abuse.ch key field moved from a row under the header to the Signatures view, and
+  the History view shows each result with a short SHA-256 instead of a heading and a list.
+- Desktop: a scan's result is a sentence with counts, chips and rows instead of grouped lists.
+  Likely malicious files come first, then files worth a look, highest score first.
+- Docs: the README status and the desktop README are brought up to date, and the checksum step
+  uses `sha256sum -c --ignore-missing checksums.txt`, so it works when you download one file.
 - Release: the CLI binaries, checksums and signature are attached to the draft release by a
   tested script that makes upload calls only, instead of `softprops/action-gh-release`, whose
   update call on the draft was refused with "Resource not accessible by integration". The script
@@ -161,6 +183,22 @@ project uses [Semantic Versioning](https://semver.org/).
   `BlockedDomain` type that the writer requires, in the helper (which rejects the whole
   request if any entry is bad), and in the desktop app. A blocklist is limited to 5,000
   entries.
+
+### Known limitations
+- Folder scans (Quick, Full and Custom) save only the files they flag, so a clean scan adds
+  nothing to History; only a single-file check saves a clean result.
+- History shows the file name, a short SHA-256, the verdict and the score, not the time or the path.
+- Saving an abuse.ch Auth-Key checks only its format; a wrong key shows up at the next Sync as a
+  failed feed.
+- Blocking checks that a domain name is well formed, not that the site exists.
+- The AppImage cannot enable site blocking (install the `.deb`).
+- A scan can be cancelled but not paused.
+- File names are shown as they are, so a name with right-to-left control characters can disguise
+  its extension. This will be fixed.
+- In a narrow window the navigation icons are in the top row but come after the bar in the
+  keyboard order.
+- The panel for what a scan checks, in a narrow window, has no close button; Escape, a click outside
+  or moving focus away close it.
 
 ## [0.1.0] - 17/09/2026
 

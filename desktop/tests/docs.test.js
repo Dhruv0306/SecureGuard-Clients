@@ -233,3 +233,22 @@ test("the desktop README describes the four views and no longer the old Scan sec
     assert.match(readme, /node --test "desktop\/tests\/\*\*\/\*\.test\.js"/);
     assert.match(readme, /docs\/design-system\.md/);
 });
+
+// --- the changelog ---
+
+test("the changelog has the redesign under Unreleased, with a Known limitations list that is before 0.1.0", () => {
+    const log = read("CHANGELOG.md");
+    const unreleased = log.slice(log.indexOf("## [Unreleased]"), log.indexOf("## [0.1.0]"));
+    assert.ok(unreleased.length > 500, "no Unreleased section");
+    assert.match(unreleased, /redesigned desktop app/);
+    for (const part of ["History", "Site blocking", "Signatures", "focus", "860 px", "docs/design-system.md"]) {
+        assert.ok(unreleased.includes(part), `the Unreleased section does not mention ${part}`);
+    }
+    const limits = unreleased.slice(unreleased.indexOf("### Known limitations"));
+    assert.ok(limits.startsWith("### Known limitations"), "no Known limitations heading in Unreleased");
+    assert.ok([...limits.matchAll(/^- /gm)].length >= 8, "the limitations list is short");
+    assert.match(limits, /save only the files they flag/i);
+    assert.match(limits, /only its format/i);
+    assert.match(limits, /AppImage/);
+    assert.ok(!/[\u2013\u2014]/.test(log), "the changelog has a dash");
+});
