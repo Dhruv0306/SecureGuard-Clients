@@ -83,6 +83,7 @@ Controls are rounded by role, with one pixel borders in `--line`.
 | Radius | Used for |
 |---|---|
 | `0.125rem` | The progress bar |
+| `0.25rem` | Checkboxes |
 | `0.45rem` | Navigation links, mode buttons, sidebar rows |
 | `0.55rem` | Buttons, fields, the band |
 | `0.6rem` | The mode switch, the bar for what a scan checks, the narrow panel |
@@ -123,7 +124,7 @@ buttons with an icon, and `.rm` is the small remove button with a 36 px square t
 0.97.
 
 **Fields.** Text and password inputs are `2.375rem` high with a `--line` border; the focus ring is the same
-2 px `--accent` ring as everywhere. A checkbox sits in a `.hit` label that makes a 36 px target.
+2 px `--accent` ring as everywhere. A checkbox is drawn, not native, so it follows the theme: a 2 px edge in `--muted`, `--field` inside, `--accent` when ticked with a tick in `--accent-ink`. It sits in a `.hit` label that makes a 36 px target.
 
 **Sidebar.** `.side-title` heads the block. A place row `.pl` is a button with a tick box; a read-only row
 `.ro` (Full scan) has none. `.opt` is a labelled option such as "Include subfolders". The block is `.locked`

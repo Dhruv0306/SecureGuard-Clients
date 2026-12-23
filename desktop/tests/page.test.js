@@ -433,3 +433,18 @@ test("no rule borrows --accent-ink as a background, and the scrim uses its own t
     assert.ok(!/\.scrim\s*\{[^}]*opacity/.test(css), "the scrim carries its own alpha");
     assert.ok((css.match(/background:\s*var\(--field\)/g) || []).length >= 3, "fields, the chosen mode and the bar use --field");
 });
+
+test("every checkbox has one drawn style: a muted 2px edge, a field inside, the accent when ticked, and a tick in the on-accent colour", () => {
+    const css = read("shell.css");
+    const escaped = selector => selector.replace(/[\[\]().:]/g, "\\$&");
+    const rule = selector => (css.match(new RegExp(`(?:^|\n)${escaped(selector)}\\s*\\{([^}]*)\\}`)) || [, ""])[1];
+    const base = rule('input[type="checkbox"]');
+    assert.match(base, /appearance:\s*none/);
+    assert.match(base, /border:\s*2px solid var\(--muted\)/);
+    assert.match(base, /background:\s*var\(--field\)/);
+    assert.match(rule('input[type="checkbox"]:checked'), /background:\s*var\(--accent\)/);
+    assert.match(rule('input[type="checkbox"]::after'), /border:\s*solid var\(--accent-ink\)/);
+    assert.match(rule('input[type="checkbox"]:checked::after'), /opacity:\s*1/);
+    assert.match(rule('input[type="checkbox"]:disabled'), /opacity:\s*0\.5/);
+    assert.ok(!/accent-color/.test(css), "the native accent colour is no longer used");
+});

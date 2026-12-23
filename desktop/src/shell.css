@@ -44,7 +44,12 @@ button:active:not(:disabled) { transform: scale(0.97); }
 @keyframes view-in { from { opacity: 0; } to { opacity: 1; } }
 [data-view]:not([hidden]) { animation: view-in 120ms ease-out; }
 input[type="text"], input[type="password"] { height: 2.375rem; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 0.55rem; background: var(--field); color: var(--ink); font: inherit; }
-input[type="checkbox"] { accent-color: var(--accent); }
+/* One checkbox for every screen: a drawn box, so it follows the theme (a native one is white in dark). */
+input[type="checkbox"] { appearance: none; display: inline-grid; flex: none; place-content: center; width: 1.125rem; height: 1.125rem; margin: 0; border: 2px solid var(--muted); border-radius: 0.25rem; background: var(--field); }
+input[type="checkbox"]::after { content: ""; width: 0.3rem; height: 0.55rem; margin-top: -0.1rem; border: solid var(--accent-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); opacity: 0; }
+input[type="checkbox"]:checked { border-color: var(--accent); background: var(--accent); }
+input[type="checkbox"]:checked::after { opacity: 1; }
+input[type="checkbox"]:disabled { opacity: 0.5; }
 
 /* The Scan screen: toolbar controls, sidebar block, sentence, chips and rows. */
 .brand { min-width: 11.25rem; }
