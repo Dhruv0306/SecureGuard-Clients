@@ -36,6 +36,7 @@
 }
 
 :root {
+    color-scheme: light dark;
     --bg: oklch(0.984 0.004 340);
     --side: oklch(0.966 0.007 340);
     --ink: oklch(0.25 0.012 340);
@@ -51,6 +52,52 @@
     --ok: oklch(0.45 0.1 152);
     --field: oklch(0.99 0.004 340);
     --scrim: oklch(0.24 0.014 340 / 0.3);
+}
+
+/* Dark: the same tokens with other values. They follow the system setting, and
+   data-theme="dark" forces them (the preview and the tests use it); data-theme="light"
+   forces the light ones. The two dark blocks below must stay identical: a test checks. */
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        --bg: oklch(0.19 0.01 340);
+        --side: oklch(0.225 0.012 340);
+        --ink: oklch(0.93 0.006 340);
+        --muted: oklch(0.74 0.012 340);
+        --accent: oklch(0.74 0.14 345);
+        --accent-ink: oklch(0.18 0.01 340);
+        --tint: oklch(0.3 0.05 345);
+        --line: oklch(0.33 0.012 340);
+        --bad: oklch(0.74 0.14 25);
+        --bad-bg: oklch(0.27 0.04 25);
+        --sus: oklch(0.8 0.11 80);
+        --sus-bg: oklch(0.28 0.04 85);
+        --ok: oklch(0.76 0.12 152);
+        --field: oklch(0.275 0.012 340);
+        --scrim: oklch(0.08 0.01 340 / 0.62);
+    }
+}
+
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: oklch(0.19 0.01 340);
+    --side: oklch(0.225 0.012 340);
+    --ink: oklch(0.93 0.006 340);
+    --muted: oklch(0.74 0.012 340);
+    --accent: oklch(0.74 0.14 345);
+    --accent-ink: oklch(0.18 0.01 340);
+    --tint: oklch(0.3 0.05 345);
+    --line: oklch(0.33 0.012 340);
+    --bad: oklch(0.74 0.14 25);
+    --bad-bg: oklch(0.27 0.04 25);
+    --sus: oklch(0.8 0.11 80);
+    --sus-bg: oklch(0.28 0.04 85);
+    --ok: oklch(0.76 0.12 152);
+    --field: oklch(0.275 0.012 340);
+    --scrim: oklch(0.08 0.01 340 / 0.62);
 }
 
 @supports not (color: oklch(0 0 0)) {
@@ -70,5 +117,43 @@
         --ok: #1f6538;
         --field: #fefbfd;
         --scrim: #241d214d;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        :root:not([data-theme="light"]) {
+            --bg: #171215;
+            --side: #201a1d;
+            --ink: #ebe6e9;
+            --muted: #b0a8ad;
+            --accent: #e885bf;
+            --accent-ink: #151013;
+            --tint: #402334;
+            --line: #3a3337;
+            --bad: #f7857d;
+            --bad-bg: #381e1c;
+            --sus: #e3b667;
+            --sus-bg: #322710;
+            --ok: #72c78b;
+            --field: #2c2529;
+            --scrim: #0301029e;
+        }
+    }
+
+    :root[data-theme="dark"] {
+        --bg: #171215;
+        --side: #201a1d;
+        --ink: #ebe6e9;
+        --muted: #b0a8ad;
+        --accent: #e885bf;
+        --accent-ink: #151013;
+        --tint: #402334;
+        --line: #3a3337;
+        --bad: #f7857d;
+        --bad-bg: #381e1c;
+        --sus: #e3b667;
+        --sus-bg: #322710;
+        --ok: #72c78b;
+        --field: #2c2529;
+        --scrim: #0301029e;
     }
 }
