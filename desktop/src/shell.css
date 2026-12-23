@@ -191,3 +191,19 @@ section[data-view="blocking"] { display: flex; flex-direction: column; min-heigh
     #sc-side.shown.locked { opacity: 0.55; }
     .scrim { display: block; position: fixed; z-index: 10; top: var(--panel-top, 7rem); right: 0; bottom: 0; left: 0; background: var(--scrim); }
 }
+
+/* Windows High Contrast and other forced colours: the system picks the colours, so the states
+   that rely on a background or a shadow need a border or an outline, and the checkbox is
+   drawn in system colours. The scrim keeps its own colour so it still dims instead of hiding. */
+@media (forced-colors: active) {
+    a:focus-visible, button:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline-color: Highlight; }
+    input[type="text"], input[type="password"] { border: 1px solid ButtonText; }
+    input[type="checkbox"] { border-color: ButtonText; background: Field; }
+    input[type="checkbox"]:checked { border-color: Highlight; background: Field; }
+    input[type="checkbox"]::after { border-color: Highlight; }
+    .nav a, .seg button { border: 1px solid transparent; }
+    .nav a[aria-current="page"], .seg button.on { border-color: Highlight; }
+    .chip.on { border-color: Highlight; border-width: 2px; }
+    .bar i { background: Highlight; }
+    .scrim { forced-color-adjust: none; }
+}

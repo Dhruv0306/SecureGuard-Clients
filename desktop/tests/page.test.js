@@ -448,3 +448,22 @@ test("every checkbox has one drawn style: a muted 2px edge, a field inside, the 
     assert.match(rule('input[type="checkbox"]:disabled'), /opacity:\s*0\.5/);
     assert.ok(!/accent-color/.test(css), "the native accent colour is no longer used");
 });
+
+// --- forced colours (Windows High Contrast) ---
+
+test("with forced colours the focus ring, the checkbox, the chosen states and the progress bar use system colours, and the scrim keeps its own", () => {
+    const css = read("shell.css");
+    const at = css.indexOf("@media (forced-colors: active)");
+    assert.ok(at >= 0, "no forced-colors block");
+    const block = blockAfter(css, at);
+    assert.match(block, /:focus-visible[^{]*\{[^}]*outline-color:\s*Highlight/);
+    assert.match(block, /input\[type="checkbox"\]\s*\{[^}]*border-color:\s*ButtonText[^}]*background:\s*Field/);
+    assert.match(block, /input\[type="checkbox"\]:checked\s*\{[^}]*border-color:\s*Highlight/);
+    assert.match(block, /input\[type="checkbox"\]::after\s*\{[^}]*border-color:\s*Highlight/);
+    for (const selector of ['.nav a[aria-current="page"]', ".seg button.on"]) {
+        assert.ok(block.includes(selector), `${selector} has no border for the chosen state`);
+    }
+    assert.match(block, /\.chip\.on\s*\{[^}]*border-color:\s*Highlight/);
+    assert.match(block, /\.bar i\s*\{[^}]*background:\s*Highlight/);
+    assert.match(block, /\.scrim\s*\{[^}]*forced-color-adjust:\s*none/);
+});
