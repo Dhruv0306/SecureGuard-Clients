@@ -425,3 +425,11 @@ test("no script uses an array method on a NodeList or HTMLCollection (the fake d
         assert.ok(!line, `${file}: ${line && line.trim()}`);
     }
 });
+
+test("no rule borrows --accent-ink as a background, and the scrim uses its own token", () => {
+    const css = read("shell.css");
+    assert.ok(!/background:\s*var\(--accent-ink\)/.test(css), "--accent-ink is the colour of text on the accent, not a background");
+    assert.match(css, /\.scrim\s*\{[^}]*background:\s*var\(--scrim\)/);
+    assert.ok(!/\.scrim\s*\{[^}]*opacity/.test(css), "the scrim carries its own alpha");
+    assert.ok((css.match(/background:\s*var\(--field\)/g) || []).length >= 3, "fields, the chosen mode and the bar use --field");
+});

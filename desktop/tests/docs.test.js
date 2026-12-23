@@ -32,6 +32,7 @@ const PAIRS = [
     ["muted", "bg"], ["muted", "side"],
     ["accent", "bg"], ["accent", "tint"], ["accent-ink", "accent"],
     ["bad", "bg"], ["bad", "bad-bg"], ["sus", "bg"], ["sus", "sus-bg"], ["ok", "bg"],
+    ["ink", "field"], ["muted", "field"], ["accent", "field"],
 ];
 
 test("every colour token is in the design document with its OKLCH value and hex fallback", () => {
@@ -39,8 +40,9 @@ test("every colour token is in the design document with its OKLCH value and hex 
     for (const name of Object.keys(tokens.oklch)) {
         const row = text.split("\n").find(line => line.startsWith(`| \`--${name}\``));
         assert.ok(row, `--${name} has no row in the colour table`);
-        const { l, c, h } = tokens.oklch[name];
-        assert.ok(row.includes(`oklch(${l} ${c} ${h})`), `--${name}: the OKLCH value differs from tokens.css`);
+        const { l, c, h, a } = tokens.oklch[name];
+        const value = a === undefined ? `oklch(${l} ${c} ${h})` : `oklch(${l} ${c} ${h} / ${a})`;
+        assert.ok(row.includes(value), `--${name}: the OKLCH value differs from tokens.css`);
         assert.ok(row.includes(tokens.hex[name]), `--${name}: the hex fallback differs from tokens.css`);
     }
 });

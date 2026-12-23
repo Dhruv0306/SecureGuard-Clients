@@ -13,7 +13,7 @@ const css = fs.readFileSync(new URL("tokens.css", src), "utf8");
 const tokens = parseTokens(css);
 
 const NAMES = ["bg", "side", "ink", "muted", "accent", "accent-ink", "tint", "line",
-    "bad", "bad-bg", "sus", "sus-bg", "ok"];
+    "bad", "bad-bg", "sus", "sus-bg", "ok", "field", "scrim"];
 
 // Text colour, surface, and the least ratio WCAG AA asks of body text.
 const PAIRS = [
@@ -21,6 +21,7 @@ const PAIRS = [
     ["muted", "bg"], ["muted", "side"],
     ["accent", "bg"], ["accent", "tint"], ["accent-ink", "accent"],
     ["bad", "bg"], ["bad", "bad-bg"], ["sus", "bg"], ["sus", "sus-bg"], ["ok", "bg"],
+    ["ink", "field"], ["muted", "field"], ["accent", "field"],
 ];
 
 test("every colour token is defined as OKLCH", () => {
@@ -75,4 +76,16 @@ test("four Hanken Grotesk weights are declared with swap and the files exist", (
 test("the font licence ships with the fonts", () => {
     const licence = fs.readFileSync(new URL("fonts/OFL.txt", src), "utf8");
     assert.match(licence, /SIL OPEN FONT LICENSE/i);
+});
+
+test("the scrim keeps its alpha in the OKLCH value and in the hex fallback, and they agree", () => {
+    assert.equal(tokens.oklch.scrim.a, 0.3);
+    const hex = tokens.hex.scrim;
+    assert.match(hex, /^#[0-9a-f]{8}$/, "the fallback needs eight digits");
+    assert.ok(Math.abs(fromHex(hex).a - Math.round(0.3 * 255)) <= 1);
+});
+
+test("a token without an alpha has none, and every other token has a six digit fallback", () => {
+    assert.equal(tokens.oklch.bg.a, undefined);
+    for (const name of NAMES.filter(n => n !== "scrim")) assert.match(tokens.hex[name], /^#[0-9a-f]{6}$/);
 });

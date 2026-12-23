@@ -28,8 +28,8 @@ export function parseTokens(css) {
     if (rootAt === -1) throw new Error("no :root block");
     const oklch = {};
     for (const [name, value] of Object.entries(declarations(blockAt(head, head.indexOf("{", rootAt))))) {
-        const m = value.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/);
-        if (m) oklch[name] = { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]) };
+        const m = value.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)\s*)?\)$/);
+        if (m) oklch[name] = { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]), ...(m[4] === undefined ? {} : { a: Number(m[4]) }) };
     }
     const hex = {};
     if (supports !== -1) {
@@ -37,7 +37,7 @@ export function parseTokens(css) {
         const rootInner = inner.search(/:root\s*\{/);
         if (rootInner !== -1) {
             for (const [name, value] of Object.entries(declarations(blockAt(inner, inner.indexOf("{", rootInner))))) {
-                if (/^#[0-9a-f]{6}$/i.test(value)) hex[name] = value.toLowerCase();
+                if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)) hex[name] = value.toLowerCase();
             }
         }
     }
@@ -63,9 +63,10 @@ export function toRgb({ l, c, h }) {
     return { r, g, b: bl, inGamut };
 }
 
+// "#rrggbb" or "#rrggbbaa" to { r, g, b, a: 0..255 } (a is 255 without an alpha).
 export function fromHex(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    const n = parseInt(hex.slice(1, 7), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: hex.length === 9 ? parseInt(hex.slice(7), 16) : 255 };
 }
 
 function luminance({ r, g, b }) {

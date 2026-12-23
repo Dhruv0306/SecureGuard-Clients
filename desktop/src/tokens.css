@@ -49,6 +49,8 @@
     --sus: oklch(0.47 0.1 72);
     --sus-bg: oklch(0.962 0.028 85);
     --ok: oklch(0.45 0.1 152);
+    --field: oklch(0.99 0.004 340);
+    --scrim: oklch(0.24 0.014 340 / 0.3);
 }
 
 @supports not (color: oklch(0 0 0)) {
@@ -66,5 +68,7 @@
         --sus: #7d5002;
         --sus-bg: #fbf2de;
         --ok: #1f6538;
+        --field: #fefbfd;
+        --scrim: #241d214d;
     }
 }
