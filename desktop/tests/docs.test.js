@@ -347,3 +347,21 @@ test("the working-with-it section names ?theme and the 26 screenshots the script
     assert.match(text, /\?theme=light/);
     assert.match(text, /26 screenshots/);
 });
+
+// --- README and changelog for the dark theme ---
+
+test("the README shows the app in light and in dark, and says it follows the system", () => {
+    const readme = read("README.md");
+    assert.match(readme, /!\[[^\]]{10,}\]\(docs\/images\/scan-results\.png\)/);
+    assert.match(readme, /!\[[^\]]{10,}\]\(docs\/images\/scan-results-dark\.png\)/);
+    assert.match(readme, /light or dark setting/);
+});
+
+test("the changelog and the desktop README mention the dark theme, the drawn checkboxes and forced colours", () => {
+    const log = read("CHANGELOG.md");
+    const unreleased = log.slice(log.indexOf("## [Unreleased]"), log.indexOf("## [0.1.0]"));
+    assert.match(unreleased, /dark theme/i);
+    assert.match(unreleased, /High Contrast|forced colours/i);
+    assert.match(unreleased, /checkbox/i);
+    assert.match(read("desktop/README.md"), /light and dark/);
+});
