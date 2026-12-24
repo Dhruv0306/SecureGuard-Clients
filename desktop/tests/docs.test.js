@@ -26,6 +26,10 @@ function section(text, title) {
 }
 
 const css = read("desktop/src/shell.css");
+// The Colour section has the light tables first and, after "### Dark theme", the dark ones.
+const colourParts = () => section(doc(), "Colour").split("\n### Dark theme");
+const lightColour = () => colourParts()[0];
+const darkColour = () => { const parts = colourParts(); assert.equal(parts.length, 2, 'no "### Dark theme" subsection'); return parts[1]; };
 const tokens = parseTokens(read("desktop/src/tokens.css"));
 const PAIRS = [
     ["ink", "bg"], ["ink", "side"], ["ink", "bad-bg"], ["ink", "sus-bg"],
@@ -36,7 +40,7 @@ const PAIRS = [
 ];
 
 test("every colour token is in the design document with its OKLCH value and hex fallback", () => {
-    const text = section(doc(), "Colour");
+    const text = lightColour();
     for (const name of Object.keys(tokens.oklch)) {
         const row = text.split("\n").find(line => line.startsWith(`| \`--${name}\``));
         assert.ok(row, `--${name} has no row in the colour table`);
@@ -48,7 +52,7 @@ test("every colour token is in the design document with its OKLCH value and hex 
 });
 
 test("every text pair is in the document with the ratio the code computes, to one decimal", () => {
-    const text = section(doc(), "Colour");
+    const text = lightColour();
     for (const [fg, bg] of PAIRS) {
         const ratio = contrast(toRgb(tokens.oklch[fg]), toRgb(tokens.oklch[bg])).toFixed(1);
         const row = text.split("\n").find(line => line.startsWith(`| \`--${fg}\` on \`--${bg}\``));
@@ -158,7 +162,7 @@ const pictures = text => [...text.matchAll(/!\[([^\]]*)\]\(([^)]+)\)/g)].map(m =
 
 test("every image the design document shows exists, has alt text, and every file in docs/images is shown", () => {
     const shown = pictures(doc());
-    assert.ok(shown.length >= 13, `only ${shown.length} images are shown`);
+    assert.ok(shown.length >= 26, `only ${shown.length} images are shown`);
     for (const { alt, path } of shown) {
         assert.ok(alt.trim().length >= 10, `${path} needs real alt text`);
         assert.ok(exists(`docs/${path}`), `docs/${path} is missing`);
@@ -166,15 +170,19 @@ test("every image the design document shows exists, has alt text, and every file
     const files = fs.readdirSync(new URL("docs/images/", repo)).filter(f => f.endsWith(".png"));
     const names = shown.map(s => s.path.replace("images/", ""));
     for (const file of files) assert.ok(names.includes(file), `docs/images/${file} is not shown in the design document`);
-    for (const shot of SHOTS()) assert.ok(files.includes(`${shot.name}.png`), `the script makes ${shot.name}.png but it is not in docs/images`);
+    for (const shot of SHOTS()) {
+        for (const suffix of ["", "-dark"]) assert.ok(files.includes(`${shot.name}${suffix}.png`), `the script makes ${shot.name}${suffix}.png but it is not in docs/images`);
+    }
 });
 
 test("each image is under 250 KB and is a PNG of the size the script renders (2x)", () => {
     for (const shot of SHOTS()) {
-        const bytes = fs.readFileSync(new URL(`docs/images/${shot.name}.png`, repo));
-        assert.ok(bytes.length < 250 * 1024, `${shot.name}.png is ${Math.round(bytes.length / 1024)} KB`);
-        assert.equal(bytes.readUInt32BE(16), shot.w * 2, `${shot.name}.png width`);
-        assert.equal(bytes.readUInt32BE(20), shot.h * 2, `${shot.name}.png height`);
+        for (const suffix of ["", "-dark"]) {
+            const bytes = fs.readFileSync(new URL(`docs/images/${shot.name}${suffix}.png`, repo));
+            assert.ok(bytes.length < 250 * 1024, `${shot.name}${suffix}.png is ${Math.round(bytes.length / 1024)} KB`);
+            assert.equal(bytes.readUInt32BE(16), shot.w * 2, `${shot.name}${suffix}.png width`);
+            assert.equal(bytes.readUInt32BE(20), shot.h * 2, `${shot.name}${suffix}.png height`);
+        }
     }
 });
 
@@ -306,4 +314,36 @@ test("the screenshot script makes each shot in both themes, the dark ones named 
     assert.match(script, /name \+ \("-dark" if theme == "dark" else ""\) \+ "\.png"/);
     assert.match(script, /theme=%s|theme=\{theme\}/);
     assert.match(read("desktop/preview/README.md"), /26/);
+});
+
+test("the dark colours are in the document with their OKLCH values, fallbacks and ratios, as in tokens.css", () => {
+    const text = darkColour();
+    for (const name of Object.keys(tokens.oklch)) {
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${name}\``));
+        assert.ok(row, `--${name} has no row in the dark colour table`);
+        const { l, c, h, a } = tokens.dark.oklch[name];
+        const value = a === undefined ? `oklch(${l} ${c} ${h})` : `oklch(${l} ${c} ${h} / ${a})`;
+        assert.ok(row.includes(value), `dark --${name}: the OKLCH value differs from tokens.css`);
+        assert.ok(row.includes(tokens.dark.hex[name]), `dark --${name}: the hex fallback differs from tokens.css`);
+    }
+    for (const [fg, bg] of PAIRS) {
+        const ratio = contrast(toRgb(tokens.dark.oklch[fg]), toRgb(tokens.dark.oklch[bg])).toFixed(1);
+        const row = text.split("\n").find(line => line.startsWith(`| \`--${fg}\` on \`--${bg}\``));
+        assert.ok(row, `no dark contrast row for --${fg} on --${bg}`);
+        assert.ok(row.includes(`| ${ratio} |`), `dark --${fg} on --${bg} should read ${ratio}: ${row}`);
+    }
+});
+
+test("the document explains how the theme is chosen, and no longer says the app is light only", () => {
+    const text = doc();
+    assert.ok(!/Light theme only/i.test(text), "the old light-only note is still there");
+    const dark = darkColour();
+    for (const part of ["prefers-color-scheme", "data-theme", "color-scheme", "no switch"]) assert.ok(dark.includes(part), `the dark section does not mention ${part}`);
+});
+
+test("the working-with-it section names ?theme and the 26 screenshots the script makes", () => {
+    const text = section(doc(), "Working with it");
+    assert.match(text, /\?theme=dark/);
+    assert.match(text, /\?theme=light/);
+    assert.match(text, /26 screenshots/);
 });
