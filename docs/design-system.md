@@ -7,9 +7,9 @@ with sample data (see "Working with it").
 
 ## Colour
 
-Thirteen colours, all defined in `desktop/src/tokens.css` as OKLCH, with hex fallbacks for a browser that
+Fifteen colours, all defined in `desktop/src/tokens.css` as OKLCH, with hex fallbacks for a browser that
 cannot read OKLCH (`@supports not (color: oklch(0 0 0))`). The fallbacks are tested to be within 1/255 of the
-OKLCH values. Light theme only; the dark theme is planned.
+OKLCH values. The light theme is the first set; the dark theme follows below.
 
 | Token | OKLCH | Hex fallback | Used for |
 |---|---|---|---|
@@ -18,7 +18,7 @@ OKLCH values. Light theme only; the dark theme is planned.
 | `--ink` | `oklch(0.25 0.012 340)` | `#261f23` | Body text, headings, the selected mode |
 | `--muted` | `oklch(0.51 0.012 340)` | `#6b6368` | Secondary text, hints, icons, the navigation |
 | `--accent` | `oklch(0.5 0.16 345)` | `#9e3378` | Buttons, links, focus ring, the current page, the progress bar |
-| `--accent-ink` | `oklch(0.99 0.004 340)` | `#fefbfd` | Text on accent; also the background of fields, the selected mode and the bar (a borrowed use, see PR I) |
+| `--accent-ink` | `oklch(0.99 0.004 340)` | `#fefbfd` | Text on accent |
 | `--tint` | `oklch(0.95 0.025 345)` | `#fce8f2` | The current page link and the chosen chip |
 | `--line` | `oklch(0.905 0.008 340)` | `#e3dee1` | Borders and dividers |
 | `--bad` | `oklch(0.5 0.17 25)` | `#b02a2d` | Likely malicious: icon, score and word; error icons |
@@ -26,6 +26,8 @@ OKLCH values. Light theme only; the dark theme is planned.
 | `--sus` | `oklch(0.47 0.1 72)` | `#7d5002` | Worth a look: icon, score and word; the band |
 | `--sus-bg` | `oklch(0.962 0.028 85)` | `#fbf2de` | The band behind a stopped or partial scan |
 | `--ok` | `oklch(0.45 0.1 152)` | `#1f6538` | Clean: icon, score and word |
+| `--field` | `oklch(0.99 0.004 340)` | `#fefbfd` | Fields, the chosen mode button, the bar for what a scan checks, the inside of a checkbox |
+| `--scrim` | `oklch(0.24 0.014 340 / 0.3)` | `#241d214d` | The layer that dims the results behind the narrow panel (the hex fallback has an alpha) |
 
 A text colour on its surface must reach WCAG AA (4.5 or more). `tokens.test.js` checks the pairs below, for the
 OKLCH values and for the fallbacks.
@@ -46,9 +48,66 @@ OKLCH values and for the fallbacks.
 | `--sus` on `--bg` | 6.6 |
 | `--sus` on `--sus-bg` | 6.2 |
 | `--ok` on `--bg` | 6.7 |
+| `--ink` on `--field` | 15.7 |
+| `--muted` on `--field` | 5.7 |
+| `--accent` on `--field` | 6.4 |
 
 Colour is never the only signal. A verdict is shown by shape (cross, triangle, tick), by colour and by a word
 (see "Components").
+
+### Dark theme
+
+The app follows the system's light or dark setting: there is no switch in the app. The light values are in
+`:root`. The dark values are in `tokens.css` twice, because CSS cannot share a block between a media query
+and an attribute: once under `@media (prefers-color-scheme: dark)` (for a root not marked light) and once
+under `:root[data-theme="dark"]`. A test fails if the two differ. `data-theme="dark"` or `"light"` on the root
+forces a theme; the preview and the screenshot script use it so a picture never depends on the system setting.
+`color-scheme: light dark` tells the browser to draw scrollbars and its own controls to match. Browsers without
+OKLCH get hex fallbacks for the dark values too.
+
+Same hues as the light theme, with the magenta accent made lighter, the text colour near white and the
+surfaces a dark warm grey. The accent text colour flips: `--accent-ink` is dark on the lighter pink.
+
+| Token | OKLCH | Hex fallback | Used for |
+|---|---|---|---|
+| `--bg` | `oklch(0.19 0.01 340)` | `#171215` | Page background |
+| `--side` | `oklch(0.225 0.012 340)` | `#201a1d` | Sidebar, mode switch, the narrow panel |
+| `--ink` | `oklch(0.93 0.006 340)` | `#ebe6e9` | Body text, headings |
+| `--muted` | `oklch(0.74 0.012 340)` | `#b0a8ad` | Secondary text, hints, icons, the edge of a checkbox |
+| `--accent` | `oklch(0.74 0.14 345)` | `#e885bf` | Buttons, links, focus ring, the current page, the progress bar |
+| `--accent-ink` | `oklch(0.18 0.01 340)` | `#151013` | Text on accent (dark on the lighter pink) |
+| `--tint` | `oklch(0.3 0.05 345)` | `#402334` | The current page link and the chosen chip |
+| `--line` | `oklch(0.33 0.012 340)` | `#3a3337` | Borders and dividers |
+| `--bad` | `oklch(0.74 0.14 25)` | `#f7857d` | Likely malicious: icon, score and word; error icons |
+| `--bad-bg` | `oklch(0.27 0.04 25)` | `#381e1c` | Reserved. No rule uses it today |
+| `--sus` | `oklch(0.8 0.11 80)` | `#e3b667` | Worth a look: icon, score and word; the band |
+| `--sus-bg` | `oklch(0.28 0.04 85)` | `#322710` | The band behind a stopped or partial scan |
+| `--ok` | `oklch(0.76 0.12 152)` | `#72c78b` | Clean: icon, score and word |
+| `--field` | `oklch(0.275 0.012 340)` | `#2c2529` | Fields, the chosen mode button, the bar for what a scan checks, the inside of a checkbox (lighter than `--side`, so the chosen mode stands out) |
+| `--scrim` | `oklch(0.08 0.01 340 / 0.62)` | `#0301029e` | Dims the results behind the narrow panel; dark and heavier here, because the light scrim would lighten a dark page |
+
+The same text pairs, in the dark theme (all at 4.5 or more; `--muted` on `--field` is also the checkbox edge,
+which needs 3):
+
+| Pair | Ratio |
+|---|---|
+| `--ink` on `--bg` | 15.0 |
+| `--ink` on `--side` | 13.9 |
+| `--ink` on `--bad-bg` | 12.4 |
+| `--ink` on `--sus-bg` | 11.9 |
+| `--muted` on `--bg` | 8.0 |
+| `--muted` on `--side` | 7.4 |
+| `--accent` on `--bg` | 7.5 |
+| `--accent` on `--tint` | 5.7 |
+| `--accent-ink` on `--accent` | 7.7 |
+| `--bad` on `--bg` | 7.6 |
+| `--bad` on `--bad-bg` | 6.3 |
+| `--sus` on `--bg` | 9.8 |
+| `--sus` on `--sus-bg` | 7.8 |
+| `--ok` on `--bg` | 9.0 |
+| `--ink` on `--field` | 12.1 |
+| `--muted` on `--field` | 6.4 |
+| `--accent` on `--field` | 6.1 |
 
 ## Type
 
@@ -78,6 +137,7 @@ Controls are rounded by role, with one pixel borders in `--line`.
 | Radius | Used for |
 |---|---|
 | `0.125rem` | The progress bar |
+| `0.25rem` | Checkboxes |
 | `0.45rem` | Navigation links, mode buttons, sidebar rows |
 | `0.55rem` | Buttons, fields, the band |
 | `0.6rem` | The mode switch, the bar for what a scan checks, the narrow panel |
@@ -118,7 +178,7 @@ buttons with an icon, and `.rm` is the small remove button with a 36 px square t
 0.97.
 
 **Fields.** Text and password inputs are `2.375rem` high with a `--line` border; the focus ring is the same
-2 px `--accent` ring as everywhere. A checkbox sits in a `.hit` label that makes a 36 px target.
+2 px `--accent` ring as everywhere. A checkbox is drawn, not native, so it follows the theme: a 2 px edge in `--muted`, `--field` inside, `--accent` when ticked with a tick in `--accent-ink`. It sits in a `.hit` label that makes a 36 px target.
 
 **Sidebar.** `.side-title` heads the block. A place row `.pl` is a button with a tick box; a read-only row
 `.ro` (Full scan) has none. `.opt` is a labelled option such as "Include subfolders". The block is `.locked`
@@ -202,6 +262,62 @@ All of these are the preview with sample data (made-up file names and a made-up 
 
 ![The narrow layout with the panel for what a scan checks open over the results.](images/narrow-panel.png)
 
+### Dark theme screens
+
+The same 13 screens with `?theme=dark`.
+
+**Scan idle, dark.**
+
+![The dark theme: the Scan screen before a scan: the Quick preset with five folders ticked and the sentence Ready to scan.](images/scan-idle-dark.png)
+
+**Scan scanning, dark.**
+
+![The dark theme: a scan running: the controls are dimmed, the progress bar moves and the files found so far are listed.](images/scan-scanning-dark.png)
+
+**Scan results, dark.**
+
+![The dark theme: a finished Quick scan: the headline, the counts, chips for each place and one row for each flagged file.](images/scan-results-dark.png)
+
+**Scan results open, dark.**
+
+![The dark theme: one result row opened to show every reason, the path and the SHA-256.](images/scan-results-open-dark.png)
+
+**Scan clean, dark.**
+
+![The dark theme: a scan that found nothing: Nothing looks wrong, with the counts.](images/scan-clean-dark.png)
+
+**Scan custom, dark.**
+
+![The dark theme: the Custom preset before any folder is chosen, with Add a folder and Check one file.](images/scan-custom-dark.png)
+
+**Scan file check, dark.**
+
+![The dark theme: the verdict for one checked file, with its reasons, path and SHA-256.](images/scan-file-check-dark.png)
+
+**History, dark.**
+
+![The dark theme: the History view: the saved results, newest first, each with an icon, a short SHA-256, a verdict word and a score.](images/history-dark.png)
+
+**Blocking on, dark.**
+
+![The dark theme: the Site blocking view with the privileged helper running and three blocked domains with checkboxes.](images/blocking-on-dark.png)
+
+**Blocking off, dark.**
+
+![The dark theme: the Site blocking view with the helper off, offering Enable site blocking.](images/blocking-off-dark.png)
+
+**Signatures, dark.**
+
+![The dark theme: the Signatures view with a saved Auth-Key: the count, Sync signatures and the key controls.](images/signatures-dark.png)
+
+**Narrow results, dark.**
+
+![The dark theme: the narrow layout at 720 px: two toolbar rows, icon-only navigation and the bar for what a scan checks.](images/narrow-results-dark.png)
+
+**Narrow panel, dark.**
+
+![The dark theme: the narrow layout with the panel for what a scan checks open over the results.](images/narrow-panel-dark.png)
+
 ## Motion
 
 Motion is short and only helps. Four things move, each for under 200 ms apart from the looping bar. Nothing
@@ -276,6 +392,6 @@ building the app. From `desktop`, run `python -m http.server 8000` and open
 | `enable-unavailable` | Approval cannot be obtained |
 | `block-fails` | Block fails because the helper is not running |
 
-`?scale=125` shows the text at 125%, like the Windows text size setting. The layout follows the window's
+`?theme=dark` or `?theme=light` forces a theme; without it the page follows the system setting. `?scale=125` shows the text at 125%, like the Windows text size setting. `desktop/preview/screenshot.py` makes the 26 screenshots (13 screens in each theme) in docs/images. The layout follows the window's
 own width, so open the page in a window narrower than 860 px (720 is the app's minimum) to see the narrow
 layout. The preview is not part of the app; `frontendDist` is `src`, so the folder is never bundled.

@@ -12,6 +12,10 @@
         document.body.appendChild(script);
     });
 
+    // ?theme=dark or ?theme=light forces a theme; without it the page follows the system.
+    const theme = new URLSearchParams(location.search).get("theme");
+    if (["light", "dark"].includes(theme)) document.documentElement.setAttribute("data-theme", theme);
+
     // ?scale=125 shows the page with text at 125%, like the Windows text size setting.
     const scale = Number(new URLSearchParams(location.search).get("scale"));
     if (scale >= 100 && scale <= 200) document.documentElement.style.fontSize = `${scale}%`;

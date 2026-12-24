@@ -27,9 +27,11 @@ phase's own `docs/phaseN-*-plan.md` for detail.
 The desktop app has four views: **Scan** (Quick, Full or Custom, with the results as plain sentences, chips
 and rows you can open), **History** (the last saved results), **Site blocking** (block or unblock
 domains through a small privileged helper) and **Signatures** (sync the threat-intel hashes with your own
-free abuse.ch key). It is keyboard friendly and has a layout for narrow windows.
+free abuse.ch key). It is keyboard friendly, has a layout for narrow windows, and follows the system's light or dark setting.
 
-![The Scan screen after a Quick scan found five files: a headline, chips for each place and one row per file, shown with sample data](docs/images/scan-results.png)
+| Light | Dark |
+|---|---|
+| ![The Scan screen after a Quick scan found five files: a headline, chips for each place and one row per file, shown with sample data](docs/images/scan-results.png) | ![The same Scan screen in the dark theme, with the same five findings and sample data](docs/images/scan-results-dark.png) |
 
 How it looks and why is in `docs/design-system.md`; how it is built is in `desktop/README.md`.
 

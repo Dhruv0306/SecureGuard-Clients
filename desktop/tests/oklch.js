@@ -18,30 +18,51 @@ function declarations(block) {
     return out;
 }
 
-// Reads the first :root block (OKLCH values) and the :root block inside
-// `@supports not (color: oklch(0 0 0))` (hex values) from the stylesheet.
+function parseValues(block, hex) {
+    const out = {};
+    for (const [name, value] of Object.entries(declarations(block))) {
+        if (hex) {
+            if (/^#[0-9a-f]{6}([0-9a-f]{2})?$/i.test(value)) out[name] = value.toLowerCase();
+            continue;
+        }
+        const m = value.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*(?:\/\s*([\d.]+)\s*)?\)$/);
+        if (m) out[name] = { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]), ...(m[4] === undefined ? {} : { a: Number(m[4]) }) };
+    }
+    return out;
+}
+
+// The block that follows `selector` in `text`, or "" when there is none.
+function blockOf(text, selector) {
+    const at = text.indexOf(selector);
+    return at === -1 ? "" : blockAt(text, text.indexOf("{", at));
+}
+
+// Reads tokens.css. The light values are the :root block (OKLCH) and the :root
+// block inside `@supports not (color: oklch(0 0 0))` (hex). The dark values are
+// written twice, under `@media (prefers-color-scheme: dark)` and under
+// `:root[data-theme="dark"]`, each with its own hex fallbacks.
+// Returns { oklch, hex, media: { oklch, hex }, dark: { oklch, hex } }.
 export function parseTokens(css) {
     const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
     const supports = text.indexOf("@supports not (color: oklch(0 0 0))");
     const head = supports === -1 ? text : text.slice(0, supports);
-    const rootAt = head.search(/:root\s*\{/);
-    if (rootAt === -1) throw new Error("no :root block");
-    const oklch = {};
-    for (const [name, value] of Object.entries(declarations(blockAt(head, head.indexOf("{", rootAt))))) {
-        const m = value.match(/^oklch\(\s*([\d.]+)\s+([\d.]+)\s+([\d.]+)\s*\)$/);
-        if (m) oklch[name] = { l: Number(m[1]), c: Number(m[2]), h: Number(m[3]) };
-    }
-    const hex = {};
-    if (supports !== -1) {
-        const inner = blockAt(text, text.indexOf("{", supports));
-        const rootInner = inner.search(/:root\s*\{/);
-        if (rootInner !== -1) {
-            for (const [name, value] of Object.entries(declarations(blockAt(inner, inner.indexOf("{", rootInner))))) {
-                if (/^#[0-9a-f]{6}$/i.test(value)) hex[name] = value.toLowerCase();
-            }
-        }
-    }
-    return { oklch, hex };
+    const inner = supports === -1 ? "" : blockAt(text, text.indexOf("{", supports));
+    const MEDIA = "@media (prefers-color-scheme: dark)";
+    const lightOf = part => {
+        const rootAt = part.search(/:root\s*\{/);
+        return rootAt === -1 ? "" : blockAt(part, part.indexOf("{", rootAt));
+    };
+    if (lightOf(head) === "") throw new Error("no :root block");
+    const mediaOf = part => blockOf(blockOf(part, MEDIA), ':root:not([data-theme="light"])');
+    return {
+        oklch: parseValues(lightOf(head), false),
+        hex: parseValues(lightOf(inner), true),
+        media: { oklch: parseValues(mediaOf(head), false), hex: parseValues(mediaOf(inner), true) },
+        dark: {
+            oklch: parseValues(blockOf(head, ':root[data-theme="dark"]'), false),
+            hex: parseValues(blockOf(inner, ':root[data-theme="dark"]'), true),
+        },
+    };
 }
 
 const encode = x => (x <= 0.0031308 ? 12.92 * x : 1.055 * Math.pow(x, 1 / 2.4) - 0.055);
@@ -63,9 +84,10 @@ export function toRgb({ l, c, h }) {
     return { r, g, b: bl, inGamut };
 }
 
+// "#rrggbb" or "#rrggbbaa" to { r, g, b, a: 0..255 } (a is 255 without an alpha).
 export function fromHex(hex) {
-    const n = parseInt(hex.slice(1), 16);
-    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+    const n = parseInt(hex.slice(1, 7), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255, a: hex.length === 9 ? parseInt(hex.slice(7), 16) : 255 };
 }
 
 function luminance({ r, g, b }) {

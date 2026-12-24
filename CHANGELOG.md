@@ -19,8 +19,11 @@ project uses [Semantic Versioning](https://semver.org/).
   a moving progress bar) that stops when the system asks for reduced motion.
 - Desktop: a layout for windows narrower than 860 px (the window minimum is 720 px): two toolbar
   rows, icon-only navigation, and what a scan checks as a panel.
-- Desktop: the bundled Hanken Grotesk font (SIL Open Font License) and a light theme with
-  contrast-checked colours.
+- Desktop: the bundled Hanken Grotesk font (SIL Open Font License), and a light and a dark theme with
+  contrast-checked colours. The app follows the system's light or dark setting; there is no switch in
+  the app. If the web view does not report a dark setting, the app stays light.
+- Desktop: a Windows High Contrast (forced colours) layer: system colours for the focus ring, the
+  checkboxes and the chosen states.
 - Docs: `docs/design-system.md` (colour, type, layout, components, motion, accessibility, with
   screenshots), a preview harness in `desktop/preview/` that runs the real page with made-up data,
   and tests that fail when the documents and the code disagree.
@@ -102,6 +105,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - CI: a macOS job runs the core tests.
 
 ### Changed
+- Desktop: every checkbox is drawn by the app (a muted edge, the accent when ticked) instead of the
+  system's, so it follows the theme and looks the same everywhere.
 - Desktop: the abuse.ch key field moved from a row under the header to the Signatures view, and
   the History view shows each result with a short SHA-256 instead of a heading and a list.
 - Desktop: a scan's result is a sentence with counts, chips and rows instead of grouped lists.

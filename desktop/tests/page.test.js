@@ -425,3 +425,45 @@ test("no script uses an array method on a NodeList or HTMLCollection (the fake d
         assert.ok(!line, `${file}: ${line && line.trim()}`);
     }
 });
+
+test("no rule borrows --accent-ink as a background, and the scrim uses its own token", () => {
+    const css = read("shell.css");
+    assert.ok(!/background:\s*var\(--accent-ink\)/.test(css), "--accent-ink is the colour of text on the accent, not a background");
+    assert.match(css, /\.scrim\s*\{[^}]*background:\s*var\(--scrim\)/);
+    assert.ok(!/\.scrim\s*\{[^}]*opacity/.test(css), "the scrim carries its own alpha");
+    assert.ok((css.match(/background:\s*var\(--field\)/g) || []).length >= 3, "fields, the chosen mode and the bar use --field");
+});
+
+test("every checkbox has one drawn style: a muted 2px edge, a field inside, the accent when ticked, and a tick in the on-accent colour", () => {
+    const css = read("shell.css");
+    const escaped = selector => selector.replace(/[\[\]().:]/g, "\\$&");
+    const rule = selector => (css.match(new RegExp(`(?:^|\n)${escaped(selector)}\\s*\\{([^}]*)\\}`)) || [, ""])[1];
+    const base = rule('input[type="checkbox"]');
+    assert.match(base, /appearance:\s*none/);
+    assert.match(base, /border:\s*2px solid var\(--muted\)/);
+    assert.match(base, /background:\s*var\(--field\)/);
+    assert.match(rule('input[type="checkbox"]:checked'), /background:\s*var\(--accent\)/);
+    assert.match(rule('input[type="checkbox"]::after'), /border:\s*solid var\(--accent-ink\)/);
+    assert.match(rule('input[type="checkbox"]:checked::after'), /opacity:\s*1/);
+    assert.match(rule('input[type="checkbox"]:disabled'), /opacity:\s*0\.5/);
+    assert.ok(!/accent-color/.test(css), "the native accent colour is no longer used");
+});
+
+// --- forced colours (Windows High Contrast) ---
+
+test("with forced colours the focus ring, the checkbox, the chosen states and the progress bar use system colours, and the scrim keeps its own", () => {
+    const css = read("shell.css");
+    const at = css.indexOf("@media (forced-colors: active)");
+    assert.ok(at >= 0, "no forced-colors block");
+    const block = blockAfter(css, at);
+    assert.match(block, /:focus-visible[^{]*\{[^}]*outline-color:\s*Highlight/);
+    assert.match(block, /input\[type="checkbox"\]\s*\{[^}]*border-color:\s*ButtonText[^}]*background:\s*Field/);
+    assert.match(block, /input\[type="checkbox"\]:checked\s*\{[^}]*border-color:\s*Highlight/);
+    assert.match(block, /input\[type="checkbox"\]::after\s*\{[^}]*border-color:\s*Highlight/);
+    for (const selector of ['.nav a[aria-current="page"]', ".seg button.on"]) {
+        assert.ok(block.includes(selector), `${selector} has no border for the chosen state`);
+    }
+    assert.match(block, /\.chip\.on\s*\{[^}]*border-color:\s*Highlight/);
+    assert.match(block, /\.bar i\s*\{[^}]*background:\s*Highlight/);
+    assert.match(block, /\.scrim\s*\{[^}]*forced-color-adjust:\s*none/);
+});

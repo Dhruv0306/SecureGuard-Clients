@@ -16,7 +16,8 @@ server. The one privileged operation, writing the hosts file, is done by a separ
   injected globally (`withGlobalTauri: true` in `tauri.conf.json`), so there's nothing
   to `npm install` for the frontend itself, only the Tauri CLI. The files, in the order
   `index.html` loads them:
-  - `tokens.css` and `shell.css`: the colours, font and every rule. See `docs/design-system.md`.
+  - `tokens.css` and `shell.css`: the colours (a light and dark pair, chosen by the system setting), the font
+    and every rule. See `docs/design-system.md`.
   - `icons.js`: the outline icons and the status line helper.
   - `scan-view.js`: wording (plain sentences, reasons, errors), checked under Node.
   - `view-model.js`: data for the screens (rows, chips, history rows, the signatures line).

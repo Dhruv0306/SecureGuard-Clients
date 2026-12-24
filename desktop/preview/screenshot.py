@@ -4,8 +4,9 @@ Run from the repository root, inside a virtual display:
 
     xvfb-run -a -s "-screen 0 2400x1800x24" python3 desktop/preview/screenshot.py [name ...]
 
-With no names it makes every shot. Each is rendered at 2x from the preview's sample data, so no real file name
-or path appears. Needs python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1 and xvfb (apt), and Pillow if you want
+With no names it makes every shot, in both themes (26 images): the light ones are `name.png` and the dark ones
+`name-dark.png`. `--theme light` or `--theme dark` makes one theme only. Each is rendered at 2x from the preview's
+sample data, so no real file name or path appears. Needs python3-gi, python3-gi-cairo, gir1.2-webkit2-4.1 and xvfb (apt), and Pillow if you want
 the PNGs made smaller. Linux only; the app itself runs on WebView2 on Windows, whose text is drawn a little
 differently.
 """
@@ -40,7 +41,18 @@ SHOTS = [
 ]
 
 
-def render(name):
+def with_theme(address, theme):
+    """Adds ?theme=... to the address (before the #view), so a shot never depends on the system setting."""
+    base, _, view = address.partition("#")
+    base += ("&" if base.startswith("?") else "?") + "theme=%s" % theme
+    return base + ("#" + view if view else "")
+
+
+def picture(name, theme):
+    return os.path.join(OUT, name + ("-dark" if theme == "dark" else "") + ".png")
+
+
+def render(name, theme):
     """Renders one shot in this process. WebKit is imported here so listing the shots needs no GTK."""
     import gi
     gi.require_version("Gtk", "3.0")
@@ -49,6 +61,7 @@ def render(name):
 
     shot = next(s for s in SHOTS if s[0] == name)
     _, address, width, height, clicks = shot
+    address = with_theme(address, theme)
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *args):
             pass
@@ -65,7 +78,7 @@ def render(name):
     window.add(view)
     window.show_all()
     window.set_size_request(width * SCALE, height * SCALE)
-    path = os.path.join(OUT, name + ".png")
+    path = picture(name, theme)
     armed = []
 
     def snap():
@@ -103,18 +116,24 @@ def shrink(path):
     image.quantize(colors=96, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(path, optimize=True)
 
 
-def main(names):
+def main(args):
     os.makedirs(OUT, exist_ok=True)
     known = [s[0] for s in SHOTS]
-    if len(names) == 2 and names[0] == "--one":
-        render(names[1])
+    if len(args) == 3 and args[0] == "--one":
+        render(args[1], args[2])
         return
-    for name in names or known:
+    themes = ["light", "dark"]
+    if args[:1] == ["--theme"]:
+        if len(args) < 2 or args[1] not in themes:
+            sys.exit("--theme takes light or dark")
+        themes, args = [args[1]], args[2:]
+    for name in args or known:
         if name not in known:
             sys.exit(f"unknown shot {name}; the shots are: {', '.join(known)}")
-        subprocess.run([sys.executable, os.path.abspath(__file__), "--one", name], check=True)
-        shrink(os.path.join(OUT, name + ".png"))
-        print("wrote", os.path.join("docs", "images", name + ".png"))
+        for theme in themes:
+            subprocess.run([sys.executable, os.path.abspath(__file__), "--one", name, theme], check=True)
+            shrink(picture(name, theme))
+            print("wrote", os.path.relpath(picture(name, theme), os.path.dirname(DESKTOP)))
 
 
 if __name__ == "__main__":
