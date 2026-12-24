@@ -287,3 +287,23 @@ test("documents are read with LF line endings, so a Windows checkout (CRLF) is c
 test("the attach-assets script test starts with the runner's GITHUB_REPOSITORY removed, so 'not set' really is not set", () => {
     assert.match(read(".github/scripts/test-attach-release-assets.sh"), /env -u GITHUB_REPOSITORY /);
 });
+
+// --- the theme in the preview and the screenshots ---
+
+test("the preview takes ?theme=light or ?theme=dark and sets data-theme, and its README says so", () => {
+    const script = read("desktop/preview/preview.js");
+    assert.match(script, /searchParams\.get\("theme"\)|get\("theme"\)/);
+    assert.match(script, /setAttribute\("data-theme", theme\)/);
+    assert.match(script, /\["light", "dark"\]\.includes\(theme\)/);
+    const readme = read("desktop/preview/README.md");
+    assert.match(readme, /\?theme=dark/);
+    assert.match(readme, /--theme/);
+});
+
+test("the screenshot script makes each shot in both themes, the dark ones named -dark", () => {
+    const script = read("desktop/preview/screenshot.py");
+    assert.match(script, /"--theme"/);
+    assert.match(script, /name \+ \("-dark" if theme == "dark" else ""\) \+ "\.png"/);
+    assert.match(script, /theme=%s|theme=\{theme\}/);
+    assert.match(read("desktop/preview/README.md"), /26/);
+});
