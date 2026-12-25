@@ -7,6 +7,8 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - DD/MM/2026
+
 ### Added
 - Desktop: the redesigned desktop app, with four views. **Scan** has Quick, Full and Custom, plain
   sentences for each stage, chips for each place and result rows that open in place to every
@@ -305,4 +307,6 @@ nothing tagged yet.
   installed Tauri's Linux system dependencies (GTK/WebKit via pkg-config), failing
   `cargo build --workspace` on a bare `ubuntu-latest` runner
 
-[Unreleased]: https://github.com/Dhruv0306/SecureGuard-Clients/commits/main
+[Unreleased]: https://github.com/Dhruv0306/SecureGuard-Clients/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Dhruv0306/SecureGuard-Clients/releases/tag/v0.2.0
+[0.1.0]: https://github.com/Dhruv0306/SecureGuard-Clients/releases/tag/v0.1.0

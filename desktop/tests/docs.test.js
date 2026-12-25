@@ -26,6 +26,15 @@ function section(text, title) {
 }
 
 const css = read("desktop/src/shell.css");
+// The changelog section for the version in Cargo.toml (the release in preparation or the newest one made).
+const cargoVersion = () => read("Cargo.toml").match(/\[workspace\.package\][\s\S]*?\nversion\s*=\s*"([^"]+)"/)[1];
+const releaseSection = () => {
+    const log = read("CHANGELOG.md");
+    const at = log.indexOf(`## [${cargoVersion()}]`);
+    assert.ok(at >= 0, `CHANGELOG.md has no section for ${cargoVersion()}`);
+    const next = log.indexOf("\n## [", at + 1);
+    return log.slice(at, next < 0 ? log.length : next);
+};
 // The Colour section has the light tables first and, after "### Dark theme", the dark ones.
 const colourParts = () => section(doc(), "Colour").split("\n### Dark theme");
 const lightColour = () => colourParts()[0];
@@ -247,10 +256,10 @@ test("the desktop README describes the four views and no longer the old Scan sec
 
 // --- the changelog ---
 
-test("the changelog has the redesign under Unreleased, with a Known limitations list that is before 0.1.0", () => {
+test("the changelog has the redesign in this version's section, with a Known limitations list", () => {
     const log = read("CHANGELOG.md");
-    const unreleased = log.slice(log.indexOf("## [Unreleased]"), log.indexOf("## [0.1.0]"));
-    assert.ok(unreleased.length > 500, "no Unreleased section");
+    const unreleased = releaseSection();
+    assert.ok(unreleased.length > 500, "no section for this version");
     assert.match(unreleased, /redesigned desktop app/);
     for (const part of ["History", "Site blocking", "Signatures", "focus", "860 px", "docs/design-system.md"]) {
         assert.ok(unreleased.includes(part), `the Unreleased section does not mention ${part}`);
@@ -262,6 +271,7 @@ test("the changelog has the redesign under Unreleased, with a Known limitations 
     assert.match(limits, /only its format/i);
     assert.match(limits, /AppImage/);
     assert.ok(!/[\u2013\u2014]/.test(log), "the changelog has a dash");
+    assert.match(log.slice(0, log.indexOf("\n## [", log.indexOf("## [Unreleased]") + 1)), /## \[Unreleased\]/);
 });
 
 // --- CI ---
@@ -359,7 +369,7 @@ test("the README shows the app in light and in dark, and says it follows the sys
 
 test("the changelog and the desktop README mention the dark theme, the drawn checkboxes and forced colours", () => {
     const log = read("CHANGELOG.md");
-    const unreleased = log.slice(log.indexOf("## [Unreleased]"), log.indexOf("## [0.1.0]"));
+    const unreleased = releaseSection();
     assert.match(unreleased, /dark theme/i);
     assert.match(unreleased, /High Contrast|forced colours/i);
     assert.match(unreleased, /checkbox/i);
