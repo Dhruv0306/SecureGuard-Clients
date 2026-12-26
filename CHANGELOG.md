@@ -7,7 +7,7 @@ project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
-## [0.2.0] - DD/MM/2026
+## [0.2.0] - 26/12/2026
 
 ### Added
 - Desktop: the redesigned desktop app, with four views. **Scan** has Quick, Full and Custom, plain
