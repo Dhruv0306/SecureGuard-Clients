@@ -377,3 +377,16 @@ test("the changelog and the desktop README mention the dark theme, the drawn che
     assert.match(unreleased, /checkbox/i);
     assert.match(read("desktop/README.md"), /light and dark/);
 });
+
+// --- the release notes must not contradict themselves or the code ---
+
+test("the section for this version says nothing that a later bullet or the code has made untrue", () => {
+    const text = releaseSection();
+    for (const stale of [/comes in a later PR/, /collapsed group/, /key row under the header/, /instead of grouped lists/, /moved from a row under the header/]) {
+        assert.ok(!stale.test(text), `the 0.2.0 notes still say ${stale}`);
+    }
+    const rustVersion = read("core/Cargo.toml").match(/^rust-version = "([^"]+)"/m)[1];
+    assert.ok(text.includes(`raised from 1.74 to ${rustVersion}`), `the notes should say the declared rust-version is ${rustVersion}`);
+    assert.ok(!/\b1\.93\b/.test(text), "the notes still mention Rust 1.93");
+    assert.ok(read(".github/workflows/rust-ci.yml").includes(`dtolnay/rust-toolchain@${rustVersion}`), "the msrv job does not use the declared version");
+});

@@ -106,7 +106,7 @@ jobs:
 
   msrv:
     # Guards the rust-version declared in core, helper and desktop. The floor is
-    # set by the YARA-X and wasmtime versions in Cargo.lock (both 1.93), so a
+    # set by the YARA-X and wasmtime versions in Cargo.lock (1.94 today), so a
     # dependency bump that raises it fails here, on the pinned toolchain, instead
     # of surfacing on someone's older compiler. --locked makes this check the
     # exact dependency versions that are committed.

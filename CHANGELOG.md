@@ -63,7 +63,7 @@ project uses [Semantic Versioning](https://semver.org/).
   as a Tauri sidecar. It comes from a release-only config (`tauri.release.conf.json`), so
   ordinary builds and CI never need the helper file. `scg-scan` is attached to each release as
   `scg-scan-<target>`.
-- Desktop: a key row under the header where the user pastes the free abuse.ch Auth-Key once,
+- Desktop: a field in the Signatures view where the user pastes the free abuse.ch Auth-Key once,
   so Sync works in an installed app. The key is saved in `settings.json` in the app's data
   folder, next to the database. It is stored as plain text there, so anyone who can read that
   folder can read it; the key is free and can be revoked at auth.abuse.ch. The page never
@@ -77,12 +77,11 @@ project uses [Semantic Versioning](https://semver.org/).
   `scg-scan sync` say how long to wait. Fetches from `--feed-url` are not limited.
 - Desktop: the scan screen. Scan a folder, run a Quick scan or a Full scan (which asks first), see
   progress and findings while it runs, and cancel at any time. "Likely malicious" files come first,
-  "Worth a look" files are in a collapsed group, and every finding lists why it was flagged in
-  plain language. The Sync status now shows why a feed failed, not only that one did.
+  then "Worth a look" files, and every finding lists why it was flagged in plain language. The Sync status now shows why a feed failed, not only that one did.
 - Desktop: scan commands for the in-app scan (`scan_folder_cmd`, `scan_quick_cmd`, `scan_full_cmd`,
   `cancel_scan_cmd`, `exit_app_cmd`). One scan runs at a time, a second request is refused, progress
   goes out as `scan-progress` events carrying the new findings, and each finished or cancelled scan
-  records its non-clean results to history in one transaction. The scan screen comes in a later PR.
+  records its non-clean results to history in one transaction.
 - Core: progress reports carry the findings recorded since the previous report
   (`Progress::new_findings`), so an app can show results while a scan runs. The final
   `ScanReport` stays authoritative: it is sorted and capped, and a finding recorded after the last
@@ -109,10 +108,8 @@ project uses [Semantic Versioning](https://semver.org/).
 ### Changed
 - Desktop: every checkbox is drawn by the app (a muted edge, the accent when ticked) instead of the
   system's, so it follows the theme and looks the same everywhere.
-- Desktop: the abuse.ch key field moved from a row under the header to the Signatures view, and
-  the History view shows each result with a short SHA-256 instead of a heading and a list.
-- Desktop: a scan's result is a sentence with counts, chips and rows instead of grouped lists.
-  Likely malicious files come first, then files worth a look, highest score first.
+- Desktop: the History view lists up to 20 saved results, each with an icon, a short SHA-256, the
+  verdict word and the score.
 - Docs: the README status and the desktop README are brought up to date, and the checksum step
   uses `sha256sum -c --ignore-missing checksums.txt`, so it works when you download one file.
 - Release: the CLI binaries, checksums and signature are attached to the draft release by a
@@ -142,11 +139,11 @@ project uses [Semantic Versioning](https://semver.org/).
   `scoring::score_file_in_directory`). Existing functions keep their behavior.
 - `recent_scans` breaks ties by insertion order, so newest-first is deterministic for rows
   written in the same second.
-- Declared `rust-version` raised from 1.74 to 1.93 in `secureguard-core`,
+- Declared `rust-version` raised from 1.74 to 1.94 in `secureguard-core`,
   `secureguard-helper` and `secureguard-desktop`. The old value was never true for the
-  committed `Cargo.lock`: `yara-x` and `wasmtime` require 1.93 and several other
+  committed `Cargo.lock`: `yara-x` and `wasmtime` need a much newer compiler and several other
   dependencies need edition 2024 manifests. A new `msrv` CI job runs
-  `cargo check --workspace --locked` on Rust 1.93, so a dependency bump that raises the
+  `cargo check --workspace --locked` on Rust 1.94, so a dependency bump that raises the
   floor again fails CI instead of silently breaking older toolchains.
 
 ### Removed
