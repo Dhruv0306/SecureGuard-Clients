@@ -78,7 +78,7 @@ jobs:
   scripts:
     # The release scripts in .github/scripts have their own tests: plain bash, with a
     # fake gh and a throwaway gpg home, so they touch no real release or key. They need
-    # gpg and jq, which ubuntu-latest has; the versions are printed so a change shows.
+    # gpg, jq and python3, which ubuntu-latest has; the versions are printed so a change shows.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -88,6 +88,7 @@ jobs:
           bash --version | head -1
           gpg --version | head -1
           jq --version
+          python3 --version
 
       - name: Checksums script
         run: bash .github/scripts/test-make-checksums.sh
@@ -97,6 +98,11 @@ jobs:
 
       - name: Signing scripts
         run: bash .github/scripts/test-gpg-scripts.sh
+
+      - name: Tauri config
+        # The release gate: the release overlay, perMachine installs, no macOS target
+        # and no external binaries. It is a plain check of the config files.
+        run: bash .github/scripts/check-tauri-config.sh
 
   msrv:
     # Guards the rust-version declared in core, helper and desktop. The floor is

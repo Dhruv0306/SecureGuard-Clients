@@ -282,6 +282,8 @@ test("rust-ci.yml runs every shell script test in .github/scripts in a scripts j
     assert.ok(tests.length >= 3, `only ${tests.length} script tests found`);
     assert.match(ci, /\n  scripts:\n/);
     for (const name of tests) assert.ok(ci.includes(`bash .github/scripts/${name}`), `${name} is not run by rust-ci.yml`);
+    assert.ok(ci.includes("bash .github/scripts/check-tauri-config.sh"), "check-tauri-config.sh is not run by rust-ci.yml");
+    assert.match(ci, /python3 --version/);
     assert.match(ci, /gpg --version/);
     assert.match(ci, /jq --version/);
 });
