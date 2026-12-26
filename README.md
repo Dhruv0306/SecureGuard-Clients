@@ -50,9 +50,12 @@ Every release is checksummed and GPG-signed. To verify a download:
 #    for a file named something like secureguard-release-signing-key.pub)...
 gpg --import docs/secureguard-release-signing-key.pub
 
-#    ...or from the public keyserver, using the key ID published alongside
-#    each release:
-gpg --keyserver keys.openpgp.org --recv-keys <KEY_ID>
+#    ...or from the public keyserver, using the full fingerprint:
+gpg --keyserver keys.openpgp.org --recv-keys 22BF18D21862BB6CB7D0FEE0EB1D62894E8B6121
+
+#    Either way, check the fingerprint (shown below the code). If it differs,
+#    stop: that is not our key.
+gpg --fingerprint 22BF18D21862BB6CB7D0FEE0EB1D62894E8B6121
 
 # 2. Confirm checksums.txt is genuinely signed by that key, not tampered with.
 gpg --verify checksums.txt.asc checksums.txt
@@ -62,6 +65,10 @@ gpg --verify checksums.txt.asc checksums.txt
 #    not download.
 sha256sum -c --ignore-missing checksums.txt
 ```
+
+The signing key's fingerprint is `22BF 18D2 1862 BB6C B7D0 FEE0 EB1D 6289 4E8B 6121`.
+
+The Windows installers are not code signed, so Windows SmartScreen may warn that the publisher is unknown. The signed checksums above are how you check a download.
 
 Don't trust an installer from anywhere other than this repo's GitHub Releases page,
 see `docs/release-gpg-setup.md` for how the signing key itself is managed.

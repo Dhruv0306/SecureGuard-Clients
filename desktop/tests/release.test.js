@@ -46,3 +46,52 @@ test("the newest version in the changelog is the workspace version, with a fresh
     assert.match(links, new RegExp(`^\\[${VERSION.replace(/\./g, "\\.")}\\]: https://github\\.com/Dhruv0306/SecureGuard-Clients/releases/tag/v${VERSION.replace(/\./g, "\\.")}$`, "m"));
     assert.match(links, new RegExp(`^\\[Unreleased\\]: .*/compare/v${VERSION.replace(/\./g, "\\.")}\\.\\.\\.HEAD$`, "m"));
 });
+
+test("the release workflow refuses a changelog heading whose date is still the placeholder", () => {
+    const release = read(".github/workflows/release.yml");
+    assert.match(release, /DD\/MM/);
+    assert.match(release, /::error::.*date/i);
+});
+
+// The fingerprint of the first (public key) packet of an armored OpenPGP key.
+function fingerprintOf(armored) {
+    const body = armored.split("\n").filter(l => l && !l.startsWith("-----") && !l.includes(":") && !l.startsWith("=")).join("");
+    const buf = Buffer.from(body, "base64");
+    const tag = buf[0];
+    let len, start;
+    if (tag & 0x40) {
+        const l = buf[1];
+        if (l < 192) { len = l; start = 2; }
+        else if (l < 224) { len = ((l - 192) << 8) + buf[2] + 192; start = 3; }
+        else if (l === 255) { len = buf.readUInt32BE(2); start = 6; }
+        else throw new Error("partial length");
+    } else {
+        const kind = tag & 3;
+        if (kind === 0) { len = buf[1]; start = 2; }
+        else if (kind === 1) { len = buf.readUInt16BE(1); start = 3; }
+        else if (kind === 2) { len = buf.readUInt32BE(1); start = 5; }
+        else throw new Error("indefinite length");
+    }
+    const type = tag & 0x40 ? tag & 0x3f : (tag >> 2) & 0x0f;
+    assert.equal(type, 6, "the first packet is not a public key");
+    const packet = buf.subarray(start, start + len);
+    const hash = crypto.createHash("sha1").update(Buffer.concat([Buffer.from([0x99, len >> 8, len & 255]), packet])).digest("hex").toUpperCase();
+    return hash.match(/.{4}/g).join(" ");
+}
+
+test("the README and the release notes show the fingerprint of the committed signing key", () => {
+    const fingerprint = fingerprintOf(read("docs/secureguard-release-signing-key.pub"));
+    assert.match(fingerprint, /^([0-9A-F]{4} ){9}[0-9A-F]{4}$/);
+    assert.ok(read("README.md").includes(fingerprint), "README.md does not show the key fingerprint");
+    assert.ok(read(".github/workflows/release.yml").includes(fingerprint), "the release notes header does not show the key fingerprint");
+    assert.ok(!read("README.md").includes("<KEY_ID>"), "README.md still has the <KEY_ID> placeholder");
+    assert.ok(read("README.md").includes(`--recv-keys ${fingerprint.replace(/ /g, "")}`), "the keyserver command should use the full fingerprint");
+});
+
+test("the README and the release notes say the Windows installers are not code signed", () => {
+    for (const file of ["README.md", ".github/workflows/release.yml"]) {
+        const text = read(file);
+        assert.match(text, /not code.signed/i, `${file} does not say the installers are not code signed`);
+        assert.match(text, /SmartScreen/, `${file} does not mention SmartScreen`);
+    }
+});

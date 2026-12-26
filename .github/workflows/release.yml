@@ -68,6 +68,12 @@ jobs:
               found { print }
           ' CHANGELOG.md > changelog-section.md
 
+          # The date in the heading is a placeholder until the day of the release.
+          if grep -Eq "^## \\[$VERSION\\] - DD/MM" CHANGELOG.md; then
+            echo "::error::The CHANGELOG.md heading for $VERSION still has the date placeholder (DD/MM/YYYY). Set the release date before tagging."
+            exit 1
+          fi
+
           if [ ! -s changelog-section.md ]; then
             echo "::error::No CHANGELOG.md section found for version $VERSION. Add a \"## [$VERSION]\" heading before tagging."
             exit 1
@@ -78,6 +84,11 @@ jobs:
             echo "platform builds complete) to verify your download. **GitHub is the"
             echo "only official distribution source for SecureGuard**, do not trust"
             echo "installers found anywhere else."
+            echo
+            echo "The release signing key's fingerprint is"
+            echo "\`22BF 18D2 1862 BB6C B7D0 FEE0 EB1D 6289 4E8B 6121\` (see the README to verify)."
+            echo "The Windows installers are not code signed, so Windows SmartScreen may warn"
+            echo "that the publisher is unknown; the signed checksums are how you check a download."
             echo
             cat changelog-section.md
           } > release-notes.md
