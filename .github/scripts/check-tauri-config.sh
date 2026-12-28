@@ -12,6 +12,8 @@ bundle = base.get("bundle", {})
 
 if "externalBin" in bundle:
     problems.append("the base config must not list externalBin (a missing helper file fails every build)")
+if "appimage" in bundle.get("targets", []):
+    problems.append("the AppImage is not shipped in this release: it does not start on Ubuntu 26.04 (EGL_BAD_PARAMETER)")
 if "dmg" in bundle.get("targets", []):
     problems.append("dmg must not be a bundle target (macOS is removed from the release)")
 if "version" not in base:

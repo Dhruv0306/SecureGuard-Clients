@@ -150,6 +150,9 @@ project uses [Semantic Versioning](https://semver.org/).
 - Release: macOS builds, for now. Bringing them back needs Apple signing and notarization, a
   safe place for the helper, and a Mac to test on. The standalone helper download is gone too:
   the helper ships inside the installers.
+- Release: the AppImage, for now. On Ubuntu 26.04 (Wayland) it opens a blank window and stops with
+  `Could not create default EGL display: EGL_BAD_PARAMETER`; the same build's `.deb` works. Install
+  the `.deb` on Ubuntu and Debian.
 
 ### Fixed
 - Core, desktop: signature sync works again. abuse.ch now requires a free Auth-Key and the old
@@ -195,7 +198,8 @@ project uses [Semantic Versioning](https://semver.org/).
 - Saving an abuse.ch Auth-Key checks only its format; a wrong key shows up at the next Sync as a
   failed feed.
 - Blocking checks that a domain name is well formed, not that the site exists.
-- The AppImage cannot enable site blocking (install the `.deb`).
+- There is no AppImage in this release (see Removed). Linux is the `.deb` only, and it is the only Linux
+  package that can enable site blocking.
 - A scan can be cancelled but not paused.
 - File names are shown as they are, so a name with right-to-left control characters can disguise
   its extension. This will be fixed.
