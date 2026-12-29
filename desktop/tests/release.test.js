@@ -95,3 +95,17 @@ test("the README and the release notes say the Windows installers are not code s
         assert.match(text, /SmartScreen/, `${file} does not mention SmartScreen`);
     }
 });
+
+test("the release builds the Windows installers and the .deb and no AppImage, and the changelog says why", () => {
+    const targets = JSON.parse(read("desktop/src-tauri/tauri.conf.json")).bundle.targets;
+    assert.deepEqual([...targets].sort(), ["deb", "msi", "nsis"]);
+    assert.ok(!/AppImage/.test(read(".github/workflows/release.yml").split("Collect the release files")[1] || ""), "the release still collects an AppImage");
+    assert.match(read(".github/scripts/check-tauri-config.sh"), /appimage/i, "the release gate does not refuse an AppImage target");
+    const log = read("CHANGELOG.md");
+    const at = log.indexOf(`## [${VERSION}]`);
+    const section = log.slice(at, log.indexOf("\n## [", at + 1));
+    const removed = section.slice(section.indexOf("### Removed"), section.indexOf("### Fixed"));
+    assert.match(removed, /AppImage/, "the Removed list does not mention the AppImage");
+    assert.match(section, /EGL_BAD_PARAMETER/);
+    assert.match(section, /Ubuntu 26\.04/);
+});
