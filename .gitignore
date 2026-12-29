@@ -41,3 +41,6 @@ feed_sync_tool.py
 
 # list-deb.py
 list-deb.py
+
+# Check lists
+*checklist*.md
